@@ -15,6 +15,15 @@
             </el-select>
             <el-date-picker v-model="dateRange" type="daterange" format="YYYY-MM-DD" value-format="YYYY-MM-DD"
               start-placeholder="开始日期" end-placeholder="结束日期" clearable style="width:240px" />
+            <el-select v-model="filterClient" placeholder="用车方" clearable filterable style="width:130px">
+              <el-option v-for="c in clientOptions" :key="c" :label="c" :value="c" />
+            </el-select>
+            <el-select v-model="filterVehicle" placeholder="车辆" clearable filterable style="width:130px">
+              <el-option v-for="v in vehicles" :key="v.id" :label="v.plate_number" :value="v.plate_number" />
+            </el-select>
+            <el-select v-model="filterDriver" placeholder="司机" clearable filterable style="width:110px">
+              <el-option v-for="d in drivers" :key="d.id" :label="d.name" :value="d.name" />
+            </el-select>
             <span style="color:#909399;font-size:13px">共 {{ filteredTasks.length }} 条</span>
           </div>
           <div style="display:flex;gap:8px;align-items:center">
@@ -1167,6 +1176,17 @@ onUnmounted(() => window.removeEventListener('resize', checkMobile))
 const tasks = ref([])
 const statusFilter = ref('')
 const dateRange = ref(null)
+const filterClient = ref('')
+const filterVehicle = ref('')
+const filterDriver = ref('')
+const clientOptions = computed(() => {
+  const names = new Set()
+  for (const t of tasks.value) {
+    const n = t.client_company || t.client_name
+    if (n) names.add(n)
+  }
+  return [...names].sort()
+})
 const settingsVisible = ref(false)
 const fuelRates = ref([])
 const mileageMultipliers = ref([])
@@ -1235,7 +1255,23 @@ const saveFuelRates = async () => {
 
 const filteredTasks = computed(() => {
   let list = tasks.value
-  // 按出车日期筛选（状态已由服务端过滤）
+  if (filterClient.value) {
+    list = list.filter(t => (t.client_company || t.client_name) === filterClient.value)
+  }
+  if (filterVehicle.value) {
+    list = list.filter(t => {
+      const plates = (t.task_vehicles || []).map(tv => tv.vehicle_plate).filter(Boolean)
+      if (t.vehicle_plate) plates.push(t.vehicle_plate)
+      return plates.includes(filterVehicle.value)
+    })
+  }
+  if (filterDriver.value) {
+    list = list.filter(t => {
+      const names = (t.task_vehicles || []).map(tv => tv.driver_name).filter(Boolean)
+      if (t.driver_name) names.push(t.driver_name)
+      return names.includes(filterDriver.value)
+    })
+  }
   if (dateRange.value && dateRange.value.length === 2) {
     const [start, end] = dateRange.value
     list = list.filter(t => {

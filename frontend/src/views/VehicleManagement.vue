@@ -20,7 +20,18 @@
         </div>
       </template>
 
-      <el-table :data="vehicles" stripe style="width:100%">
+      <div style="margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap">
+          <el-select v-model="filterPlate" placeholder="车牌号" clearable filterable style="width:150px">
+            <el-option v-for="v in vehicles" :key="v.id" :label="v.plate_number" :value="v.plate_number" />
+          </el-select>
+          <el-select v-model="filterCompany" placeholder="车属单位" clearable filterable style="width:150px">
+            <el-option v-for="c in companyOptions" :key="c" :label="c" :value="c" />
+          </el-select>
+          <el-select v-model="filterType" placeholder="车辆类型" clearable filterable style="width:130px">
+            <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t" />
+          </el-select>
+        </div>
+        <el-table :data="filteredVehicles" stripe style="width:100%">
         <el-table-column type="index" label="序号" width="60" align="center" />
         <el-table-column prop="plate_number" label="车牌号" min-width="120" />
         <el-table-column prop="brand_model" label="品牌型号" min-width="120" />
@@ -196,11 +207,31 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../utils/api'
 
 const vehicles = ref([])
+const filterPlate = ref('')
+const filterCompany = ref('')
+const filterType = ref('')
+const companyOptions = computed(() => {
+  const names = new Set()
+  for (const v of vehicles.value) { if (v.company) names.add(v.company) }
+  return [...names].sort()
+})
+const typeOptions = computed(() => {
+  const types = new Set()
+  for (const v of vehicles.value) { if (v.vehicle_type) types.add(v.vehicle_type) }
+  return [...types].sort()
+})
+const filteredVehicles = computed(() => {
+  let list = vehicles.value
+  if (filterPlate.value) list = list.filter(v => v.plate_number === filterPlate.value)
+  if (filterCompany.value) list = list.filter(v => v.company === filterCompany.value)
+  if (filterType.value) list = list.filter(v => v.vehicle_type === filterType.value)
+  return list
+})
 const companies = ref([])
 const dialogVisible = ref(false)
 const isEdit = ref(false)

@@ -8,6 +8,7 @@
             <span>司机管理</span>
           </div>
           <div style="display:flex;align-items:center;gap:12px">
+            <el-input v-model="driverSearch" placeholder="搜索姓名/手机号" clearable style="width:180px" />
             <span v-if="settlementRange" style="color:#909399;font-size:13px">结算周期：{{ settlementRange }}</span>
             <el-button type="primary" @click="showAdd">
               <el-icon><Plus /></el-icon>
@@ -201,6 +202,7 @@ import { ElMessage } from 'element-plus'
 import api from '../utils/api'
 
 const drivers = ref([])
+const driverSearch = ref('')
 const settlementStats = ref({})
 const settlementRange = ref('')
 const dialogVisible = ref(false)
@@ -209,7 +211,12 @@ const editId = ref(null)
 const form = ref({ name: '', phone: '', status: 'available' })
 
 const driversWithStats = computed(() => {
-  return drivers.value.map(d => ({
+  const q = driverSearch.value.trim().toLowerCase()
+  let list = drivers.value
+  if (q) {
+    list = list.filter(d => (d.name || '').toLowerCase().includes(q) || (d.phone || '').includes(q))
+  }
+  return list.map(d => ({
     ...d,
     _stats: settlementStats.value[d.id] || null
   }))
