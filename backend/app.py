@@ -1258,6 +1258,9 @@ def import_tasks():
             # 解析时间
             departure_time = None
             return_time = None
+            if not row.get('departure_time'):
+                errors.append({'row': idx + 1, 'msg': '出车时间为空，已跳过'})
+                continue
             if row.get('departure_time'):
                 try:
                     departure_time = datetime.strptime(row['departure_time'].strip(), '%Y-%m-%d %H:%M')
@@ -1379,6 +1382,7 @@ def import_tasks():
 
             created.append({'row': idx + 1, 'task_no': task.task_no, 'client_name': client_name})
         except Exception as e:
+            db.session.rollback()
             errors.append({'row': idx + 1, 'msg': str(e)[:200]})
 
     db.session.commit()
