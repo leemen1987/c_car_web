@@ -148,24 +148,23 @@ class DispatchClient:
                 return None
         return result if isinstance(result, list) else None
 
-    def get_stations(self, page: int = 0, pagesize: int = 2000, roadid: str = None) -> list | None:
+    def get_stations(self, roadid: str, roadtype: int = None) -> list | None:
         """
-        获取站点列表
-        :param roadid: 可选，按线路ID筛选
-        :return: 站点列表 [{id, sitename, roadid, sitelongitude, sitelatitude, ...}, ...]
+        获取线路站点列表（BsRoadsite 接口）
+        :param roadid: 线路ID（必填）
+        :param roadtype: 方向（1=下行，2=上行，None=全部）
+        :return: 站点列表 [{siteName, siteOrder, sitedirection, sitemileage, ...}, ...]
         """
-        path = f'/BsBussite/pageJson.koala?page={page}&pagesize={pagesize}&checkState=2'
-        result = self._request(path)
+        types = [roadtype] if roadtype else [1, 2]
         stations = []
-        if isinstance(result, dict) and 'data' in result:
-            stations = result['data']
-        elif isinstance(result, list):
-            stations = result
-        else:
-            return None
-        if roadid:
-            stations = [st for st in stations if str(st.get('roadid')) == str(roadid)]
-        return stations
+        for rt in types:
+            path = f'/BsRoadsite/pageJson.koala?roadtype={rt}&roadid={roadid}&page=0&pagesize=200'
+            result = self._request(path)
+            if isinstance(result, dict) and 'data' in result:
+                stations.extend(result['data'])
+            elif isinstance(result, list):
+                stations.extend(result)
+        return stations if stations else None
 
     def get_route_full(self, roadid: str) -> dict | None:
         """

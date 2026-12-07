@@ -111,29 +111,16 @@ def api_get_route_full(roadid):
 
 # ==================== 站点信息 ====================
 
-@dispatch_bp.route('/stations', methods=['GET'])
-@token_required
-def api_get_stations():
-    """
-    获取站点列表（需 JWT 认证）
-    查询参数: roadid (可选，按线路筛选), page, pagesize
-    """
-    roadid = request.args.get('roadid', None)
-    page = request.args.get('page', 0, type=int)
-    pagesize = request.args.get('pagesize', 500, type=int)
-    stations = dispatch_client.get_stations(page=page, pagesize=pagesize, roadid=roadid)
-    if stations is None:
-        return _err(502, '调度平台数据获取失败')
-    return _ok({'stations': stations, 'count': len(stations)})
-
-
 @dispatch_bp.route('/routes/<roadid>/stations', methods=['GET'])
 @token_required
 def api_get_route_stations(roadid):
     """
-    获取指定线路的所有站点（需 JWT 认证）
+    获取指定线路的站点列表（需 JWT 认证）
+    查询参数: direction (up/down，可选，缺省返回双向)
     """
-    stations = dispatch_client.get_stations(roadid=roadid)
+    direction = request.args.get('direction', '')
+    roadtype = 1 if direction == 'down' else (2 if direction == 'up' else None)
+    stations = dispatch_client.get_stations(roadid=roadid, roadtype=roadtype)
     if stations is None:
         return _err(502, '调度平台数据获取失败')
     return _ok({'roadid': roadid, 'stations': stations, 'count': len(stations)})
