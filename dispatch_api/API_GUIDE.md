@@ -62,8 +62,51 @@ curl https://www.dzcz.top/api/dispatch/health
 |------|------|------|
 | roadid | string | 线路 ID |
 
+### GET /api/dispatch/routes/{roadid}/stations
+获取指定线路的站点列表（需 Token）。
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| direction | string | `up`=上行，`down`=下行，缺省=双向 |
+
+返回字段：`siteName`（站名）、`siteOrder`（顺序）、`sitedirection`（方向）、`sitemileage` 等。
+
 ### GET /api/dispatch/routes/{roadid}/full
-获取线路详情 + 实时发车合并数据（需 Token）。
+获取线路详情 + 实时发车 + 站点数据（需 Token）。
+
+返回：`route`（线路）、`buses`（实时车辆）、`stations`（站点列表）。
+
+---
+
+## 数据字段说明
+
+### 线路字段
+| 字段 | 说明 |
+|------|------|
+| roadid | 线路ID |
+| roadname | 线路名称 |
+| firstsite / lastsite | 起终点站 |
+| upfirsttime / uplasttime | 上行首末班 |
+| downfirsttime / downlasttime | 下行首末班 |
+
+### 站点字段
+| 字段 | 说明 |
+|------|------|
+| siteName | 站名 |
+| siteOrder | 站点序号 |
+| sitedirection | 方向（上行/下行） |
+| sitemileage | 里程 |
+| roadid | 所属线路ID |
+
+### 实时车辆字段
+| 字段 | 说明 |
+|------|------|
+| busplate | 车牌号 |
+| drivername | 司机名 |
+| plantime | 计划发车时间 |
+| busspeed | 速度(km/h) |
+| stationno | 当前站号 |
+| gpsValue | GPS坐标 |
 
 ---
 
