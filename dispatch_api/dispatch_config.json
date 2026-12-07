@@ -1,0 +1,16 @@
+{
+  "platform": "智能公交综合信息管理系统 (巴士在线)",
+  "base_url": "http://36.139.225.58:9520",
+  "username": "situlimin",
+  "password": "Aa#26348464",
+  "base64_username": "c2l0dWxpbWlu",
+  "base64_password": "QWEjMjYzNDg0NjQ=",
+  "captcha_bypass": "111111",
+  "login_url": "/login.koala",
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  "apis": {
+    "road_list": "/BsRoadinfo/pageJson.koala?page=0&pagesize=50",
+    "bus_realtime": "/BsBusinfo/busRealTimeStateinfoJson.koala?roadid={roadid}&nocache={timestamp}"
+  },
+  "notes": "WAF (SafeLine) requires browser User-Agent. Login POST with jCaptchaCode=111111 bypasses captcha. Pagination starts from page=0, use 'pagesize' not 'rows'."
+}

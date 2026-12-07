@@ -1,0 +1,117 @@
+"""
+调度平台 API 路由定义
+所有需要认证的端点使用 @token_required 装饰器
+"""
+from flask import Blueprint, request, jsonify
+
+from .auth import token_required, generate_token, verify_password
+from .platform_client import dispatch_client
+
+dispatch_bp = Blueprint('dispatch', __name__, url_prefix='/api/dispatch')
+
+
+def _ok(data, message='success'):
+    return jsonify({"code": 200, "message": message, "data": data})
+
+
+def _err(code, message):
+    return jsonify({"code": code, "message": message, "data": None}), code
+
+
+# ==================== 认证 ====================
+
+@dispatch_bp.route('/login', methods=['POST'])
+def api_login():
+    """
+    API 登录 — 获取 JWT Token
+    请求体: {"username": "...", "password": "..."}
+    返回:   {"code": 200, "data": {"token": "...", "expires_in": 86400}}
+    """
+    data = request.get_json(silent=True) or {}
+    username = data.get('username', '').strip()
+    password = data.get('password', '')
+
+    if not username or not password:
+        return _err(400, '用户名和密码不能为空')
+
+    if not verify_password(username, password):
+        return _err(401, '用户名或密码错误')
+
+    token = generate_token(username)
+    from .config import JWT_EXPIRY
+    return _ok({
+        'token': token,
+        'expires_in': JWT_EXPIRY,
+        'username': username,
+    }, '登录成功')
+
+
+# ==================== 线路信息 ====================
+
+@dispatch_bp.route('/routes', methods=['GET'])
+@token_required
+def api_get_routes():
+    """
+    获取线路列表（需 JWT 认证）
+    查询参数: page (默认0), pagesize (默认50)
+    返回: 48条线路的完整信息
+    """
+    page = request.args.get('page', 0, type=int)
+    pagesize = request.args.get('pagesize', 50, type=int)
+
+    routes = dispatch_client.get_routes(page=page, pagesize=pagesize)
+    if routes is None:
+        return _err(502, '调度平台数据获取失败，请稍后重试')
+
+    return _ok({
+        'routes': routes,
+        'count': len(routes),
+        'page': page,
+        'pagesize': pagesize,
+    })
+
+
+# ==================== 实时发车 ====================
+
+@dispatch_bp.route('/routes/<roadid>/bus-realtime', methods=['GET'])
+@token_required
+def api_get_bus_realtime(roadid):
+    """
+    获取指定线路的实时发车数据（需 JWT 认证）
+    路径参数: roadid — 线路ID
+    返回: 该线路当前所有在运行车辆的实时数据
+    """
+    buses = dispatch_client.get_bus_realtime(roadid)
+    if buses is None:
+        return _err(502, '调度平台数据获取失败，请稍后重试')
+
+    return _ok({
+        'roadid': roadid,
+        'buses': buses,
+        'count': len(buses),
+    })
+
+
+# ==================== 线路详情 + 实时 ====================
+
+@dispatch_bp.route('/routes/<roadid>/full', methods=['GET'])
+@token_required
+def api_get_route_full(roadid):
+    """
+    获取线路详情 + 实时发车数据（合并返回，需 JWT 认证）
+    路径参数: roadid — 线路ID
+    返回: {route: 线路信息, buses: 实时车辆列表, bus_count: 车辆数}
+    """
+    result = dispatch_client.get_route_full(roadid)
+    if result is None:
+        return _err(502, '调度平台数据获取失败或线路不存在')
+
+    return _ok(result)
+
+
+# ==================== 健康检查 ====================
+
+@dispatch_bp.route('/health', methods=['GET'])
+def api_health():
+    """健康检查 — 无需认证"""
+    return _ok({'status': 'ok', 'service': 'dispatch-api'})

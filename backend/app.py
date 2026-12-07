@@ -15,6 +15,9 @@ import urllib.request
 import urllib.parse
 import urllib.error
 from sqlalchemy.orm import selectinload
+import sys as _sys
+_sys.path.insert(0, '/home/xxb/c_car_web')
+from dispatch_api import dispatch_bp
 from utils.wx_work import WxWorkClient, format_confirm_message, format_external_confirm_message, get_userinfo_by_code, get_user_detail
 
 def decrypt_yzj_callback(encrypted_data, developer_key):
@@ -54,6 +57,7 @@ def decrypt_yzj_callback(encrypted_data, developer_key):
         return None
 
 app = Flask(__name__)
+app.register_blueprint(dispatch_bp)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.config.from_object(Config)
 CORS(app, supports_credentials=True)

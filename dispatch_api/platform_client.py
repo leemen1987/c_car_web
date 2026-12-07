@@ -1,0 +1,176 @@
+"""
+调度平台 HTTP 客户端
+封装智能公交综合信息管理系统（巴士在线）的登录和数据获取
+线程安全，自动会话管理和重连
+"""
+import time
+import threading
+import logging
+import requests
+
+from .config import (
+    PLATFORM_BASE_URL, PLATFORM_BASE64_USER, PLATFORM_BASE64_PASS,
+    PLATFORM_CAPTCHA_BYPASS, PLATFORM_LOGIN_URL, PLATFORM_USER_AGENT,
+    PLATFORM_ROAD_LIST_URL, PLATFORM_BUS_REALTIME_URL,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class DispatchClient:
+    """调度平台客户端 — 线程安全单例"""
+
+    _instance = None
+    _lock = threading.Lock()
+
+    def __new__(cls):
+        with cls._lock:
+            if cls._instance is None:
+                cls._instance = super().__new__(cls)
+                cls._instance._initialized = False
+            return cls._instance
+
+    def __init__(self):
+        if self._initialized:
+            return
+        self._initialized = True
+        self._session = requests.Session()
+        self._session.headers.update({
+            'User-Agent': PLATFORM_USER_AGENT,
+            'Accept': 'application/json, text/javascript, */*; q=0.01',
+            'X-Requested-With': 'XMLHttpRequest',
+        })
+        self._logged_in = False
+        self._login_lock = threading.Lock()
+        self._last_login_time = 0
+
+    def _login(self) -> bool:
+        """登录调度平台，获取 SHIRO-JSESSID"""
+        try:
+            # 先访问首页触发 WAF 放行 + 获取初始 cookie
+            # 注意：allow_redirects=False，因为服务器重定向会丢掉 :9520 端口
+            self._session.get(
+                f'{PLATFORM_BASE_URL}/login.koala',
+                timeout=15,
+                allow_redirects=False,
+            )
+            # POST 登录
+            resp = self._session.post(
+                f'{PLATFORM_BASE_URL}{PLATFORM_LOGIN_URL}',
+                data={
+                    'username': PLATFORM_BASE64_USER,
+                    'password': PLATFORM_BASE64_PASS,
+                    'jCaptchaCode': PLATFORM_CAPTCHA_BYPASS,
+                },
+                timeout=15,
+                allow_redirects=False,
+            )
+            result = resp.json()
+            if result.get('success'):
+                self._logged_in = True
+                self._last_login_time = time.time()
+                logger.info("调度平台登录成功")
+                return True
+            else:
+                logger.error("调度平台登录失败: %s", result)
+                return False
+        except Exception as e:
+            logger.error("调度平台登录异常: %s", e)
+            return False
+
+    def _ensure_session(self) -> bool:
+        """确保已登录；session 过期时自动重新登录"""
+        with self._login_lock:
+            if self._logged_in and (time.time() - self._last_login_time) < 3600:
+                return True
+            return self._login()
+
+    def _request(self, url_path: str, max_retries: int = 2) -> dict | list | None:
+        """带自动重登录的 GET 请求"""
+        for attempt in range(max_retries + 1):
+            if not self._ensure_session():
+                if attempt < max_retries:
+                    time.sleep(1)
+                    continue
+                return None
+            try:
+                resp = self._session.get(
+                    f'{PLATFORM_BASE_URL}{url_path}',
+                    timeout=20,
+                )
+                if resp.status_code == 200:
+                    return resp.json()
+                elif resp.status_code in (302, 401, 403):
+                    # session 失效，重新登录
+                    self._logged_in = False
+                    if attempt < max_retries:
+                        continue
+                logger.warning("调度平台请求失败 [%s] %s", resp.status_code, url_path)
+                return None
+            except Exception as e:
+                logger.error("调度平台请求异常: %s", e)
+                if attempt < max_retries:
+                    time.sleep(1)
+                    continue
+                return None
+        return None
+
+    # ---------- 公开接口 ----------
+
+    def get_routes(self, page: int = 0, pagesize: int = 50) -> list | None:
+        """
+        获取线路列表
+        :param page: 页码（从 0 开始）
+        :param pagesize: 每页条数
+        :return: 线路列表 [{roadid, roadname, firstsite, lastsite, ...}, ...]
+        """
+        path = f'/BsRoadinfo/pageJson.koala?page={page}&pagesize={pagesize}'
+        result = self._request(path)
+        if isinstance(result, dict) and 'data' in result:
+            return result['data']
+        return result if isinstance(result, list) else None
+
+    def get_bus_realtime(self, roadid: str) -> list | None:
+        """
+        获取指定线路的实时发车数据
+        :param roadid: 线路ID
+        :return: 车辆实时数据 [{busplate, drivername, plantime, gpsValue, ...}, ...]
+        """
+        ts = int(time.time() * 1000)
+        path = PLATFORM_BUS_REALTIME_URL.format(roadid=roadid, timestamp=ts)
+        result = self._request(path)
+        if isinstance(result, str):
+            # 返回值是 JSON 字符串，再解一层
+            import json
+            try:
+                return json.loads(result)
+            except (json.JSONDecodeError, TypeError):
+                return None
+        return result if isinstance(result, list) else None
+
+    def get_route_full(self, roadid: str) -> dict | None:
+        """
+        获取线路详情 + 实时发车数据（合并返回）
+        :param roadid: 线路ID
+        :return: {route: {...}, buses: [...]}
+        """
+        routes = self.get_routes()
+        if not routes:
+            return None
+        route_info = None
+        for r in routes:
+            if str(r.get('roadid')) == str(roadid):
+                route_info = r
+                break
+        if not route_info:
+            return None
+        buses = self.get_bus_realtime(roadid) or []
+        return {
+            'route': route_info,
+            'buses': buses,
+            'bus_count': len(buses),
+        }
+
+
+# 全局单例
+dispatch_client = DispatchClient()
