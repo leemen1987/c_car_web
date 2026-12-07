@@ -148,6 +148,25 @@ class DispatchClient:
                 return None
         return result if isinstance(result, list) else None
 
+    def get_stations(self, page: int = 0, pagesize: int = 2000, roadid: str = None) -> list | None:
+        """
+        获取站点列表
+        :param roadid: 可选，按线路ID筛选
+        :return: 站点列表 [{id, sitename, roadid, sitelongitude, sitelatitude, ...}, ...]
+        """
+        path = f'/BsBussite/pageJson.koala?page={page}&pagesize={pagesize}&checkState=2'
+        result = self._request(path)
+        stations = []
+        if isinstance(result, dict) and 'data' in result:
+            stations = result['data']
+        elif isinstance(result, list):
+            stations = result
+        else:
+            return None
+        if roadid:
+            stations = [st for st in stations if str(st.get('roadid')) == str(roadid)]
+        return stations
+
     def get_route_full(self, roadid: str) -> dict | None:
         """
         获取线路详情 + 实时发车数据（合并返回）
@@ -165,10 +184,13 @@ class DispatchClient:
         if not route_info:
             return None
         buses = self.get_bus_realtime(roadid) or []
+        stations = self.get_stations(roadid=roadid) or []
         return {
             'route': route_info,
             'buses': buses,
             'bus_count': len(buses),
+            'stations': stations,
+            'station_count': len(stations),
         }
 
 
