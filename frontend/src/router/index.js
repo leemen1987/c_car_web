@@ -19,7 +19,8 @@ const routes = [
       { path: 'clients', name: 'Clients', component: () => import('../views/ClientManagement.vue'), meta: { permission: 'client' } },
       { path: 'confirmations', name: 'Confirmations', component: () => import('../views/ConfirmationManagement.vue'), meta: { permission: 'task' } },
       { path: 'long-rental', name: 'LongRental', component: () => import('../views/LongRentalManagement.vue'), meta: { permission: 'task' } },
-      { path: 'login-history', name: 'LoginHistory', component: () => import('../views/LoginHistory.vue'), meta: { permission: 'permission' } }
+      { path: 'login-history', name: 'LoginHistory', component: () => import('../views/LoginHistory.vue'), meta: { permission: 'permission' } },
+      { path: 'dispatch-monitor', name: 'DispatchMonitor', component: () => import('../views/DispatchMonitor.vue'), meta: { permission: 'permission' } }
     ]
   }
 ]
