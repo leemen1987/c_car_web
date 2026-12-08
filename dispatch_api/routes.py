@@ -28,8 +28,8 @@ def api_login():
     返回:   {"code": 200, "data": {"token": "...", "expires_in": 86400}}
     """
     data = request.get_json(silent=True) or {}
-    username = data.get('username', '').strip()
-    password = data.get('password', '')
+    username = (data.get('username') or request.args.get('username', '')).strip()
+    password = data.get('password') or request.args.get('password', '')
 
     if not username or not password:
         return _err(400, '用户名和密码不能为空')

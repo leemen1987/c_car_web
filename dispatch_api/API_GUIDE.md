@@ -40,12 +40,45 @@ curl https://www.dzcz.top/api/dispatch/health
 ```
 
 ### POST /api/dispatch/login
-登录获取 Token。
+登录获取 Token。参数支持 **JSON body** 或 **Query 参数** 两种方式。
+
+**方式一：JSON body**（推荐）
+```bash
+curl -X POST https://www.dzcz.top:8008/api/dispatch/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "dispatch_admin", "password": "你的密码"}'
+```
+
+**方式二：Query 参数**
+```bash
+curl -X POST "https://www.dzcz.top:8008/api/dispatch/login?username=dispatch_admin&password=你的密码"
+```
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | username | string | 用户名 |
 | password | string | 密码 |
+
+**Postman 测试**：选 `Body → raw → JSON`，内容 `{"username": "xxx", "password": "xxx"}`
+
+---
+
+## JWT 密钥直连（高级）
+
+如果已知 JWT 密钥（`DISPATCH_JWT_SECRET`），可自行生成 Token 跳过登录：
+
+```python
+import jwt, time
+token = jwt.encode({
+    "sub": "your_username",
+    "iat": int(time.time()),
+    "exp": int(time.time()) + 86400
+}, "你的JWT密钥", algorithm="HS256")
+```
+
+然后直接调用：`Authorization: Bearer <token>`
+
+> ⚠️ **安全提示**：JWT 密钥泄露 = 所有接口免密访问，请妥善保管。
 
 ### GET /api/dispatch/routes
 获取线路列表（需 Token）。
