@@ -55,14 +55,14 @@ curl http://www.dzcz.top:8008/api/dispatch/health
 
 **方式一：JSON body**（推荐）
 ```bash
-curl -X POST https://www.dzcz.top:8008/api/dispatch/login \
+curl -X POST http://www.dzcz.top:8008/api/dispatch/login \
   -H "Content-Type: application/json" \
   -d '{"username": "dispatch_admin", "password": "你的密码"}'
 ```
 
 **方式二：Query 参数**
 ```bash
-curl -X POST "https://www.dzcz.top:8008/api/dispatch/login?username=dispatch_admin&password=你的密码"
+curl -X POST "http://www.dzcz.top:8008/api/dispatch/login?username=dispatch_admin&password=你的密码"
 ```
 
 | 参数 | 类型 | 说明 |
