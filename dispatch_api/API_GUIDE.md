@@ -7,7 +7,7 @@
 ### 1. 获取 Token
 
 ```bash
-curl -X POST https://www.dzcz.top/api/dispatch/login \
+curl -X POST http://www.dzcz.top:8008/api/dispatch/login \
   -H "Content-Type: application/json" \
   -d '{"username": "你的用户名", "password": "你的密码"}'
 ```
@@ -37,10 +37,7 @@ Authorization: Bearer 你的token
 > 正确：`Bearer eyJhbGciOiJI...`
 > 错误：`Bearer <eyJhbGciOiJI...>` ← 尖括号去掉
 
-**Postman 设置**：
-1. 方法选 **GET**
-2. Header 加 `Authorization` = `Bearer 你的token`
-3. 点 Send
+
 
 ---
 
@@ -50,7 +47,7 @@ Authorization: Bearer 你的token
 健康检查，无需认证。
 
 ```bash
-curl https://www.dzcz.top/api/dispatch/health
+curl http://www.dzcz.top:8008/api/dispatch/health
 ```
 
 ### POST /api/dispatch/login
@@ -72,8 +69,6 @@ curl -X POST "https://www.dzcz.top:8008/api/dispatch/login?username=dispatch_adm
 |------|------|------|
 | username | string | 用户名 |
 | password | string | 密码 |
-
-**Postman 测试**：选 `Body → raw → JSON`，内容 `{"username": "xxx", "password": "xxx"}`
 
 ---
 
