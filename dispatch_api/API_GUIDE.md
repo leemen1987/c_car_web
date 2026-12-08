@@ -26,7 +26,21 @@ curl -X POST https://www.dzcz.top/api/dispatch/login \
 
 ### 2. 调用接口
 
-所有需要认证的接口在请求头加 `Authorization: Bearer <token>`。
+**请求方法：GET**（除登录外，所有接口都用 GET）
+
+**请求头**：
+```
+Authorization: Bearer 你的token
+```
+
+> ⚠️ `Bearer` 和 token 之间有**一个空格**，token **不带尖括号**。
+> 正确：`Bearer eyJhbGciOiJI...`
+> 错误：`Bearer <eyJhbGciOiJI...>` ← 尖括号去掉
+
+**Postman 设置**：
+1. 方法选 **GET**
+2. Header 加 `Authorization` = `Bearer 你的token`
+3. 点 Send
 
 ---
 
