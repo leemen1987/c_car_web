@@ -12,7 +12,7 @@
     "axios": "^1.6.2",
     "element-plus": "^2.4.4",
     "html2canvas": "^1.4.1",
-    "vue": "^3.4.0",
+    "vue": "^3.5.47",
     "vue-router": "^4.2.5",
     "xlsx": "^0.18.5",
     "xlsx-js-style": "^1.2.0"
