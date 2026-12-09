@@ -2021,3 +2021,16 @@ c_car_web/
 | 前端 5173→3000 | `vite.config.js` + `c_car_web.conf` + frontend systemd | 无变化 |
 
 **原则：用户看到的端口 = Nginx 的 `listen`；5000 和 5173 是服务器内部端口，局域网用户通常无感知。**
+---
+
+## 附录：安全事件记录
+
+### SEC-20261209-001 — node_modules 供应链攻击
+- **日期**：2026-12-09
+- **等级**：Critical
+- **感染源**：npm 镜像源 npmmirror.com 污染
+- **恶意行为**：凭证窃取（Claude API keys→161.97.88.80）、远程代码执行（157.245.86.121）、自再生感染
+- **持久化**：NODE_OPTIONS 注入 + shell 配置篡改
+- **处理**：已彻底清除，详见 `SECURITY_INCIDENT_20261209.md`
+- **待办**：轮换 GitHub PAT、Claude API Key、SSH 密钥、数据库密码
+
