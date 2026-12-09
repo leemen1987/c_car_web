@@ -2,7 +2,7 @@ import os
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY', 'charter-bus-scheduling-secret-2024')
-    SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:a26348464@113.107.137.103:1024/charter_bus'
+    SQLALCHEMY_DATABASE_URI = 'mysql+pymysql://root:PZJ6SoXIYtLMfO20sImwjuOj@113.107.137.103:1024/charter_bus'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # 连接池：空闲超时自动断开重连，避免长时间不操作后查询报500
