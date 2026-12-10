@@ -301,6 +301,7 @@
           <el-tag type="success">已完成 {{ importPreviewRows.filter(r => r.status === 'completed').length }}</el-tag>
           <el-tag type="primary">已排班 {{ importPreviewRows.filter(r => r.status === 'scheduled').length }}</el-tag>
           <el-tag type="warning">待排班 {{ importPreviewRows.filter(r => r.status === 'pending').length }}</el-tag>
+          <el-tag v-if="importErrors > 0" type="danger">错误 {{ importErrors }} 条</el-tag>
           <el-button size="small" @click="importPreviewRows = []">重新选择文件</el-button>
         </div>
         <el-table :data="importPreviewRows" border stripe size="small" max-height="450">
@@ -352,6 +353,11 @@
             <template #default="{ row }">
               <el-tag v-if="row.self_drive" type="info" size="small">自驾</el-tag>
               <el-tag v-else-if="row.external_vehicle" type="danger" size="small">外部</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="错误" width="120">
+            <template #default="{ row }">
+              <span v-if="row._error" style="color:#f56c6c;font-size:12px">{{ row._error }}</span>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="55" align="center">
@@ -1582,9 +1588,19 @@ const fmtDate = (v) => {
     return v.getFullYear() + '-' + String(v.getMonth() + 1).padStart(2, '0') + '-' + String(v.getDate()).padStart(2, '0')
   }
   const s = String(v || '').trim()
-  // 兼容中文日期格式 2022年11月29日
-  const m = s.match(/(\d{4})[年\/-](\d{1,2})[月\/-](\d{1,2})/)
-  if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0')
+  // 中文日期格式 2022年11月29日
+  const cm = s.match(/(\d{4})[年\/-](\d{1,2})[月\/-](\d{1,2})/)
+  if (cm) return cm[1] + '-' + cm[2].padStart(2, '0') + '-' + cm[3].padStart(2, '0')
+  // ISO 格式
+  const im = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/)
+  if (im) return im[1] + '-' + im[2].padStart(2, '0') + '-' + im[3].padStart(2, '0')
+  // Excel 序列号（数字）
+  const num = parseFloat(s)
+  if (!isNaN(num) && num > 40000 && num < 50000) {
+    const epoch = new Date(1899, 11, 30)
+    epoch.setDate(epoch.getDate() + Math.floor(num))
+    return epoch.getFullYear() + '-' + String(epoch.getMonth() + 1).padStart(2, '0') + '-' + String(epoch.getDate()).padStart(2, '0')
+  }
   return s.slice(0, 10)
 }
 const fmtTime = (v) => {
@@ -1592,14 +1608,22 @@ const fmtTime = (v) => {
     return String(v.getHours()).padStart(2, '0') + ':' + String(v.getMinutes()).padStart(2, '0')
   }
   const s = String(v || '').trim()
+  // 已有 HH:MM 格式
   const m = s.match(/(\d{1,2}):(\d{2})/)
   if (m) return m[1].padStart(2, '0') + ':' + m[2]
-  return '00:00'
+  // Excel 时间序列号（小数部分，如 0.4236 = 10:10）
+  const num = parseFloat(s)
+  if (!isNaN(num) && num > 0 && num < 1) {
+    const totalMin = Math.round(num * 24 * 60)
+    return String(Math.floor(totalMin / 60)).padStart(2, '0') + ':' + String(totalMin % 60).padStart(2, '0')
+  }
+  return ''
 }
 
 const importDialogVisible = ref(false)
 const importDateRange = ref(null)
 const importPreviewRows = ref([])
+const importErrors = ref(0)
 
 const showImportDialog = () => {
   importPreviewRows.value = []
@@ -1626,6 +1650,7 @@ const onImportFileChange = (e) => {
 
       // 列映射（0-indexed，基于模板23列）
       const dataRows = []
+      let errCount = 0
       for (let i = headerRow + 1; i < rows.length; i++) {
         const r = rows[i]
         if (!r || !String(r[4] || '').trim()) continue  // 用车方为空跳过
@@ -1678,11 +1703,18 @@ const onImportFileChange = (e) => {
         if (startMi > 0 || endMi > 0) status = 'completed'
         else if (String(r[7] || '').trim()) status = 'scheduled'
 
+        // 错误检查
+        let _error = ''
+        if (!dep) _error = '缺出车时间'
+        else if (!client_name) _error = '缺用车方'
+
         // 车型（核定载人数）
         const capStr = String(r[18] || '').trim()
         const capNum = parseInt(capStr) || 0
 
-        dataRows.push({
+        if (_error) errCount++
+      dataRows.push({
+          _error,
           client_name: String(r[4] || '').trim(),
           departure: String(r[5] || '').trim(),
           destination: isSelfDrive ? '' : dest,
@@ -1721,6 +1753,7 @@ const onImportFileChange = (e) => {
 
       if (!filtered.length) { ElMessage.warning('没有符合条件的数据'); return }
       importPreviewRows.value = filtered
+      importErrors.value = errCount
       ElMessage.success(`解析成功，${filtered.length} 条数据`)
     } catch (err) {
       ElMessage.error('解析失败: ' + err.message)
