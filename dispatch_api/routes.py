@@ -126,6 +126,20 @@ def api_get_route_stations(roadid):
     return _ok({'roadid': roadid, 'stations': stations, 'count': len(stations)})
 
 
+# ==================== 线路轨迹 ====================
+
+@dispatch_bp.route('/routes/<roadid>/trajectory', methods=['GET'])
+@token_required
+def api_get_route_trajectory(roadid):
+    """
+    获取线路站点轨迹（上行+下行站点序列）（需 JWT 认证）
+    """
+    result = dispatch_client.get_route_trajectory(roadid)
+    if result is None:
+        return _err(502, '调度平台数据获取失败')
+    return _ok(result)
+
+
 # ==================== 健康检查 ====================
 
 @dispatch_bp.route('/health', methods=['GET'])

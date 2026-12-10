@@ -166,6 +166,54 @@ class DispatchClient:
                 stations.extend(result)
         return stations if stations else None
 
+    def get_route_trajectory(self, roadid: str) -> dict | None:
+        """
+        获取线路站点轨迹（上行+下行站点序列）
+        :return: {up: [{siteid, sitename, order}], down: [{siteid, sitename, order}], up_count, down_count}
+        """
+        import json as _json
+        ts = int(time.time() * 1000)
+        path = f'/BsBusinfo/initRunDiagarmJson.koala?roadid={roadid}&nocache={ts}'
+        result = self._request(path)
+        if isinstance(result, str):
+            try:
+                result = _json.loads(result)
+            except (ValueError, TypeError):
+                return None
+        if isinstance(result, str):
+            try:
+                result = _json.loads(result)
+            except (ValueError, TypeError):
+                return None
+        if not isinstance(result, dict):
+            return None
+        msg = result.get('msg', [])
+        if not msg or not isinstance(msg, list):
+            return None
+        data = msg[0]
+
+        def _parse_stations(raw):
+            stations = []
+            for item in (raw or '').split('|'):
+                parts = item.split(',')
+                if len(parts) >= 3:
+                    stations.append({
+                        'siteid': parts[0].strip(),
+                        'sitename': parts[1].strip(),
+                        'order': int(parts[2]) if parts[2].isdigit() else 0,
+                    })
+            return sorted(stations, key=lambda x: x['order'])
+
+        up = _parse_stations(data.get('siteup', ''))
+        down = _parse_stations(data.get('sitedown', ''))
+        return {
+            'roadid': roadid,
+            'up': up,
+            'down': down,
+            'up_count': len(up),
+            'down_count': len(down),
+        }
+
     def get_route_full(self, roadid: str) -> dict | None:
         """
         获取线路详情 + 实时发车数据（合并返回）
