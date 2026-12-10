@@ -1,6 +1,10 @@
 # 智能公交调度 API 使用说明
 
-> 基于 JWT 认证的 REST API，提供线路信息和实时发车数据。
+> 基于 JWT 认证的 REST API，提供线路、站点、实时发车、线路轨迹数据。
+
+**基础地址**：`http://www.dzcz.top:8008/api/dispatch`
+
+---
 
 ## 快速开始
 
@@ -14,141 +18,225 @@ curl -X POST http://www.dzcz.top:8008/api/dispatch/login \
 
 返回：
 ```json
-{
-  "code": 200,
-  "data": {
-    "token": "eyJhbGciOiJIUzI1NiIs...",
-    "expires_in": 86400,
-    "username": "dispatch_admin"
-  }
-}
+{"code": 200, "data": {"token": "eyJ...", "expires_in": 86400, "username": "dispatch_admin"}}
 ```
 
 ### 2. 调用接口
 
-**请求方法：GET**（除登录外，所有接口都用 GET）
+**请求方法：GET**（除登录外全部 GET）
 
 **请求头**：
 ```
 Authorization: Bearer 你的token
 ```
 
-> ⚠️ `Bearer` 和 token 之间有**一个空格**，token **不带尖括号**。
-> 正确：`Bearer eyJhbGciOiJI...`
-> 错误：`Bearer <eyJhbGciOiJI...>` ← 尖括号去掉
-
-
+> ⚠️ Bearer 后一个空格，token 不带尖括号。
 
 ---
 
 ## 接口列表
 
-### GET /api/dispatch/health
-健康检查，无需认证。
+| 方法 | 路径 | 认证 | 说明 |
+|------|------|------|------|
+| GET | `/health` | 否 | 健康检查 |
+| POST | `/login` | 否 | 获取 JWT Token |
+| GET | `/routes` | JWT | 线路列表 |
+| GET | `/routes/{roadid}/bus-realtime` | JWT | 实时发车数据 |
+| GET | `/routes/{roadid}/stations` | JWT | 线路站点（支持上下行） |
+| GET | `/routes/{roadid}/trajectory` | JWT | 线路站点轨迹（有序序列） |
+| GET | `/routes/{roadid}/full` | JWT | 线路+实时+站点合并 |
 
-```bash
-curl http://www.dzcz.top:8008/api/dispatch/health
-```
+---
 
-### POST /api/dispatch/login
-登录获取 Token。参数支持 **JSON body** 或 **Query 参数** 两种方式。
+## 详细字段说明
 
-**方式一：JSON body**（推荐）
-```bash
-curl -X POST http://www.dzcz.top:8008/api/dispatch/login \
-  -H "Content-Type: application/json" \
-  -d '{"username": "dispatch_admin", "password": "你的密码"}'
-```
-
-**方式二：Query 参数**
-```bash
-curl -X POST "http://www.dzcz.top:8008/api/dispatch/login?username=dispatch_admin&password=你的密码"
-```
+### POST /login
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | username | string | 用户名 |
 | password | string | 密码 |
 
+**响应**：`token`（JWT）、`expires_in`（秒）、`username`
+
 ---
 
-## JWT 密钥直连（高级）
-
-如果已知 JWT 密钥（`DISPATCH_JWT_SECRET`），可自行生成 Token 跳过登录：
-
-```python
-import jwt, time
-token = jwt.encode({
-    "sub": "your_username",
-    "iat": int(time.time()),
-    "exp": int(time.time()) + 86400
-}, "你的JWT密钥", algorithm="HS256")
-```
-
-然后直接调用：`Authorization: Bearer <token>`
-
-> ⚠️ **安全提示**：JWT 密钥泄露 = 所有接口免密访问，请妥善保管。
-
-### GET /api/dispatch/routes
-获取线路列表（需 Token）。
+### GET /routes
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | page | int | 页码，默认 0 |
 | pagesize | int | 每页数量，默认 50 |
 
-### GET /api/dispatch/routes/{roadid}/bus-realtime
-获取指定线路实时发车数据（需 Token）。
+**响应字段**（每条线路）：
+
+| 字段 | 说明 |
+|------|------|
+| `roadid` | 线路 ID（唯一标识） |
+| `roadname` | 线路名称（如 601、602） |
+| `roadcode` | 线路编码 |
+| `firstsite` / `lastsite` | 起点站 / 终点站 |
+| `upfirsttime` / `uplasttime` | 上行首班 / 末班时间（HH:MM） |
+| `downfirsttime` / `downlasttime` | 下行首班 / 末班时间 |
+| `upkilo` / `downkilo` | 上行 / 下行里程（km） |
+| `upplantime` / `downplantime` | 计划发车间隔（-1=自动） |
+| `maxtrip` | 最大班次 |
+| `tripNum` | 当前班次 |
+| `busNum` | 配车数 |
+| `dispatchmode` | 调度模式（如"人工计划"） |
+| `isimportant` | 是否重点线路（"重点线路"/"非重点线路"） |
+| `ismonitor` | 是否监控（"监控"/""） |
+| `autooperation` | 运营状态（如"营运线路"） |
+| `recordstate` | 记录状态（"起草"/"已发布"） |
+| `empcode` | 所属部门编码 |
+| `belongto` | 所属单位编码 |
+| `subName` | 所属公司全称（如"开平市国顺公共交通有限公司"） |
+| `linefare` | 票价 |
+| `persontime` | 客流 |
+| `memo` | 备注 |
+| `checker` / `checktime` | 审核人 / 审核时间 |
+| `creatName` | 创建人 |
+| `newdate` | 最后修改时间 |
+| `scheduleStrategy` | 排班策略（JSON） |
+| `threeShiftStrategy` | 三班制策略（JSON，含 dayshift/nightshift） |
+| `id` | 记录 ID（内部） |
+| `roadtype` | 线路类型 |
+| `direction` | 方向 |
+| `uptripcount` / `downtripcount` | 上行/下班次 |
+| `upoutsite` / `downoutsite` | 上行/下起点站 |
+| `upsum` / `downsum` | 上行/下里程合计 |
+
+---
+
+### GET /routes/{roadid}/bus-realtime
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | roadid | string | 线路 ID |
 
-### GET /api/dispatch/routes/{roadid}/stations
-获取指定线路的站点列表（需 Token）。
+**响应字段**（每辆车）：
 
-| 参数 | 类型 | 说明 |
-|------|------|------|
-| direction | string | `up`=上行，`down`=下行，缺省=双向 |
-
-返回字段：`siteName`（站名）、`siteOrder`（顺序）、`sitedirection`（方向）、`sitemileage` 等。
-
-### GET /api/dispatch/routes/{roadid}/full
-获取线路详情 + 实时发车 + 站点数据（需 Token）。
-
-返回：`route`（线路）、`buses`（实时车辆）、`stations`（站点列表）。
+| 字段 | 说明 |
+|------|------|
+| `busplate` | 车牌号（如 粤J56693） |
+| `drivername` | 司机姓名 |
+| `bustid` | 车辆内部 ID |
+| `internalno` | 内部编号 |
+| `plantime` | **计划发车时间**（HH:MM） |
+| `plantocurrent` | 计划进度（如 `0/11`，已完成/总班次） |
+| `planstatus` | 计划状态（1=有计划） |
+| `busspeed` | 车速（km/h） |
+| `stationno` | 当前站点序号 |
+| `gpsValue` | GPS 坐标（`纬度,经度,精度`，十进制度） |
+| `workstatus` | 工作状态（0=未发车, 2=运行中） |
+| `dispatchstatus` | 调度状态 |
+| `dispatchtype` | 调度类型（1=自动, 0=手动） |
+| `roadstatus` | 线路状态（0=正常, 2=进站, 3=终点站） |
+| `devicestatus` | 设备状态码 |
+| `servicestatus` | 服务状态码 |
+| `sitestate` | 站点状态（0=非站点, 1=在站点） |
 
 ---
 
-## 数据字段说明
+### GET /routes/{roadid}/stations
 
-### 线路字段
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| roadid | string | 线路 ID |
+| direction | string | `up`=上行，`down`=下行，缺省=双向 |
+
+**响应字段**（每个站点）：
+
 | 字段 | 说明 |
 |------|------|
-| roadid | 线路ID |
-| roadname | 线路名称 |
-| firstsite / lastsite | 起终点站 |
-| upfirsttime / uplasttime | 上行首末班 |
-| downfirsttime / downlasttime | 下行首末班 |
+| `siteName` | **站名** |
+| `siteOrder` | 站点序号（1=起点） |
+| `sitedirection` | 方向（"上行"/"下行"） |
+| `siteid` | 站点 ID |
+| `roadid` | 所属线路 ID |
+| `roadName` | 线路名称 |
+| `coordinate` | GPS 坐标（度分格式：`N2219.3483,E11240.3361`） |
+| `upgps` / `downgps` | 上行 / 下行 GPS 坐标（度分格式） |
+| `reserve2` | **十进制经纬度**（如 `22.32587,112.68375`）— **地图连线推荐用此字段** |
+| `sitemileage` | 里程（km） |
+| `sitetime` | 停站时间（秒） |
+| `entryAngle` / `exitAngle` | 进出站角度 |
+| `railType` | 轨道类型 |
+| `belongto` | 所属单位 |
+| `subName` | 所属公司 |
+| `firstsite` | 是否起点站（true/false） |
 
-### 站点字段
+**GPS 坐标格式转换**：
+```
+度分格式 N2219.3483,E11240.3361
+  = 北纬 22°19.3483'，东经 112°40.3361'
+  = 十进制 22 + 19.3483/60 = 22.3225°, 112 + 40.3361/60 = 112.6723°
+```
+**直接用 `reserve2` 字段**（已是十进制经纬度），如 `22.32587,112.68375`。
+
+---
+
+### GET /routes/{roadid}/trajectory（线路轨迹）
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| roadid | string | 线路 ID |
+
+**响应字段**：
+
 | 字段 | 说明 |
 |------|------|
-| siteName | 站名 |
-| siteOrder | 站点序号 |
-| sitedirection | 方向（上行/下行） |
-| sitemileage | 里程 |
-| roadid | 所属线路ID |
+| `roadid` | 线路 ID |
+| `up` | **上行站点序列**（有序数组） |
+| `up_count` | 上行站点数 |
+| `down` | **下行站点序列**（有序数组） |
+| `down_count` | 下行站点数 |
 
-### 实时车辆字段
+**站点数组每项**：
+
 | 字段 | 说明 |
 |------|------|
-| busplate | 车牌号 |
-| drivername | 司机名 |
-| plantime | 计划发车时间 |
-| busspeed | 速度(km/h) |
-| stationno | 当前站号 |
-| gpsValue | GPS坐标 |
+| `siteid` | 站点 ID |
+| `sitename` | 站名 |
+| `order` | 站点序号（1=起点） |
+
+**返回示例**：
+```json
+{
+  "code": 200,
+  "data": {
+    "roadid": "190814222909234",
+    "up_count": 43,
+    "up": [
+      {"siteid": "U230326154715955", "sitename": "赤坎古镇", "order": 1},
+      {"siteid": "U230326154715785", "sitename": "赤坎古镇景区正门", "order": 2}
+    ],
+    "down_count": 46,
+    "down": [
+      {"siteid": "D190726232211907", "sitename": "义祠站", "order": 1}
+    ]
+  }
+}
+```
+
+**地图连线用法**：
+1. 调 `/trajectory` 获取站点顺序
+2. 调 `/stations` 获取每站 GPS 坐标（用 `reserve2` 字段）
+3. 按 `order` 排序，在地图上依次连线
+
+---
+
+### GET /routes/{roadid}/full
+
+返回三合一数据：
+
+| 字段 | 说明 |
+|------|------|
+| `route` | 线路信息（同 /routes 单条字段） |
+| `buses` | 实时车辆列表（同 /bus-realtime） |
+| `bus_count` | 车辆数 |
+| `stations` | 站点列表（同 /stations） |
+| `station_count` | 站点数 |
 
 ---
 
@@ -158,11 +246,8 @@ token = jwt.encode({
 |----|------|
 | 200 | 成功 |
 | 400 | 参数错误 |
-| 401 | 认证失败（缺少或过期 Token） |
+| 401 | 认证失败（缺少/过期 Token） |
 | 502 | 调度平台数据获取失败 |
 
 ## Token 有效期
-默认 24 小时（86400 秒），过期后需重新登录。
-
-## 联系方式
-如需 API 账号，请联系系统管理员。
+默认 24 小时（86400 秒）。
