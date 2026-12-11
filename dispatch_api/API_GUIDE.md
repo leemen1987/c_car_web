@@ -6,6 +6,47 @@
 
 ---
 
+## 双 API 架构
+
+| API | 地址 | 职责 |
+|-----|------|------|
+| **本 API** | `dzcz.top:8008/api/dispatch` | 线路、站点、轨迹、发车计划 |
+| **58088（供应商）** | `36.139.225.58:58088/app` | 车辆实时 GPS + 行驶方向 |
+
+> 车辆实时位置请直接查询 58088，本 API 不代理。两个 API 各取所需，互不依赖。
+
+### 58088 API 使用
+
+**1. 登录**
+```bash
+curl -X POST http://36.139.225.58:58088/app/login \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "userName=transmitDev&passWord=你的密码"
+```
+返回 `JSESSIONID`，后续请求 Cookie 带上。
+
+**2. 车辆实时信息**
+```bash
+curl -X POST http://36.139.225.58:58088/app/getAppStatusInfoData \
+  -H "Content-Type: application/json" \
+  -H "Cookie: JSESSIONID=你的会话ID" \
+  -d '{"RoadID": "线路ID"}'
+```
+
+**关键字段**：
+| 字段 | 说明 |
+|------|------|
+| **RoadType** | **行驶方向**（0=上行, 1=下行, 2=左总站, 3=右总站, 4=其他） |
+| BusPlate | 车牌号 |
+| GpsCode | 纬度经度（WGS84，度分格式） |
+| GpsDirection | 方位角（度） |
+| GpsSpeed | 速度（km/h） |
+| SiteName / SiteNo | 当前站点名/序号 |
+| PlanTime / PlanRuns | 计划时间/趟次 |
+| BusState | 车辆状态 |
+
+---
+
 ## 快速开始
 
 ### 1. 获取 Token
@@ -109,6 +150,8 @@ Authorization: Bearer 你的token
 ---
 
 ### GET /routes/{roadid}/bus-realtime
+
+> ⚠️ 此接口返回**发车计划数据**（plantime）。车辆**实时GPS位置和方向**请查 58088 API。
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
