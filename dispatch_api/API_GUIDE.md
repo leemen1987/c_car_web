@@ -85,6 +85,7 @@ Authorization: Bearer 你的token
 | GET | `/routes/{roadid}/bus-realtime` | JWT | 实时发车数据 |
 | GET | `/routes/{roadid}/stations` | JWT | 线路站点（支持上下行） |
 | GET | `/routes/{roadid}/trajectory` | JWT | 线路站点轨迹（有序序列） |
+| GET | `/routes/{roadid}/polyline` | JWT | 线路平滑轨迹（高德API） |
 | GET | `/routes/{roadid}/full` | JWT | 线路+实时+站点合并 |
 
 ---
@@ -171,6 +172,7 @@ Authorization: Bearer 你的token
 | `busspeed` | 车速（km/h） |
 | `stationno` | 当前站点序号 |
 | `gpsValue` | GPS 坐标（`纬度,经度,精度`，十进制度） |
+| `direction` | **行驶方向**（up=上行, down=下行，由站点数推断） |
 | `workstatus` | 工作状态（0=未发车, 2=运行中） |
 | `dispatchstatus` | 调度状态 |
 | `dispatchtype` | 调度类型（1=自动, 0=手动） |
@@ -266,6 +268,33 @@ Authorization: Bearer 你的token
 1. 调 `/trajectory` 获取站点顺序
 2. 调 `/stations` 获取每站 GPS 坐标（用 `reserve2` 字段）
 3. 按 `order` 排序，在地图上依次连线
+
+---
+
+### GET /routes/{roadid}/polyline（线路平滑轨迹）
+
+> 用高德路径规划 API 按站点坐标生成实际道路轨迹（非直线连接）。
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| roadid | string | 线路 ID |
+
+**响应字段**：
+
+| 字段 | 说明 |
+|------|------|
+| `roadid` | 线路 ID |
+| `points` | **路径坐标数组**（有序，`[{lng, lat}, ...]`） |
+| `count` | 坐标点数（通常数百至上千个） |
+
+**地图画线用法**：
+```javascript
+// 高德地图 JS API
+new AMap.Polyline({
+  path: points.map(p => [p.lng, p.lat]),
+  strokeColor: '#1890ff', strokeWeight: 6
+})
+```
 
 ---
 
