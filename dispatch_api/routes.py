@@ -85,6 +85,29 @@ def api_get_bus_realtime(roadid):
     if buses is None:
         return _err(502, '调度平台数据获取失败，请稍后重试')
 
+    # 用 BsRoadsite 站点数推断每辆车的方向
+    try:
+        up_stations = dispatch_client.get_stations(roadid=roadid, roadtype=2) or []
+        down_stations = dispatch_client.get_stations(roadid=roadid, roadtype=1) or []
+        up_count = len(up_stations)
+        down_count = len(down_stations)
+        for b in buses:
+            sno = int(b.get('stationno', 0) or 0)
+            if sno > 0:
+                if sno >= down_count and up_count > 0:
+                    b['direction'] = 'up'
+                elif sno >= up_count and down_count > 0:
+                    b['direction'] = 'down'
+                else:
+                    up_name = up_stations[sno].get('siteName', '') if sno < up_count else ''
+                    down_name = down_stations[sno].get('siteName', '') if sno < down_count else ''
+                    b['direction'] = 'up' if up_name and not down_name else 'down'
+            else:
+                b['direction'] = ''
+    except Exception:
+        for b in buses:
+            b['direction'] = ''
+
     return _ok({
         'roadid': roadid,
         'buses': buses,
@@ -138,6 +161,19 @@ def api_get_route_trajectory(roadid):
     if result is None:
         return _err(502, '调度平台数据获取失败')
     return _ok(result)
+
+
+@dispatch_bp.route('/routes/<roadid>/polyline', methods=['GET'])
+@token_required
+def api_get_route_polyline(roadid):
+    """获取线路平滑轨迹坐标（高德路径规划，需 Token）"""
+    import sys as _sys; _sys.path.insert(0, '/home/xxb/c_car_web/backend')
+    from config import Config as _Cfg
+    amap_key = _Cfg.AMAP_KEY
+    points = dispatch_client.get_route_polyline(roadid, amap_key=amap_key)
+    if points is None:
+        return _err(502, '轨迹数据获取失败')
+    return _ok({'roadid': roadid, 'points': points, 'count': len(points)})
 
 
 # ==================== 健康检查 ====================
