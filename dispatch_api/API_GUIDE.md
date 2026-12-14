@@ -172,7 +172,7 @@ Authorization: Bearer 你的token
 | `busspeed` | 车速（km/h） |
 | `stationno` | 当前站点序号 |
 | `gpsValue` | GPS 坐标（`纬度,经度,精度`，十进制度） |
-| `direction` | **行驶方向**（up=上行, down=下行，由站点数推断） |
+| `direction` | **行驶方向**（up=上行, down=下行，与58088的RoadType对应） |
 | `workstatus` | 工作状态（0=未发车, 2=运行中） |
 | `dispatchstatus` | 调度状态 |
 | `dispatchtype` | 调度类型（1=自动, 0=手动） |
