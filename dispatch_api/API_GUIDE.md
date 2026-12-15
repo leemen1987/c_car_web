@@ -292,14 +292,10 @@ Authorization: Bearer 你的token
 
 **地图画线用法**：
 ```javascript
-// 高德地图 JS API
-new AMap.Polyline({
-  path: points.map(p => [p.lng, p.lat]),
-  strokeColor: '#1890ff', strokeWeight: 6
-})
-
 // Leaflet
 L.polyline(points.map(p => [p.lat, p.lng]), {color: '#1890ff', weight: 6}).addTo(map)
+
+// 通用：将 points 数组按顺序连线即可
 ```
 
 ---
