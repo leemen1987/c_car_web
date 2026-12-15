@@ -272,12 +272,13 @@ Authorization: Bearer 你的token
 
 ### GET /routes/{roadid}/polyline（线路道路GPS轨迹）
 
-> 数据源：调度平台 `BsRoadline` 接口，直接获取道路级 GPS 轨迹点（精确到每段道路）。
+> 数据源：调度平台 `BsRoadline` 接口，道路级 GPS 轨迹点。
+> **注意**：调度平台只提供**单方向**道路轨迹（不区分上下行），上行/下行道路基本重合，共用一条轨迹线。
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | roadid | string | 线路 ID |
-| direction | string | `up`=上行(roadtype=2)，`down`=下行(roadtype=1)，默认下行 |
+| direction | string | `up`/`down`（因数据不分方向，两个值返回同一轨迹） |
 
 **响应字段**：
 
