@@ -166,11 +166,10 @@ def api_get_route_trajectory(roadid):
 @dispatch_bp.route('/routes/<roadid>/polyline', methods=['GET'])
 @token_required
 def api_get_route_polyline(roadid):
-    """获取线路平滑轨迹坐标（高德路径规划，需 Token）"""
-    import sys as _sys; _sys.path.insert(0, '/home/xxb/c_car_web/backend')
-    from config import Config as _Cfg
-    amap_key = _Cfg.AMAP_KEY
-    points = dispatch_client.get_route_polyline(roadid, amap_key=amap_key)
+    """获取线路道路GPS轨迹（BsRoadline，需 Token）"""
+    roadtype = request.args.get('direction', '')
+    rt = 2 if roadtype == 'up' else 1
+    points = dispatch_client.get_route_polyline(roadid, roadtype=rt)
     if points is None:
         return _err(502, '轨迹数据获取失败')
     return _ok({'roadid': roadid, 'points': points, 'count': len(points)})

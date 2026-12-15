@@ -85,7 +85,7 @@ Authorization: Bearer 你的token
 | GET | `/routes/{roadid}/bus-realtime` | JWT | 实时发车数据 |
 | GET | `/routes/{roadid}/stations` | JWT | 线路站点（支持上下行） |
 | GET | `/routes/{roadid}/trajectory` | JWT | 线路站点轨迹（有序序列） |
-| GET | `/routes/{roadid}/polyline` | JWT | 线路平滑轨迹（高德API） |
+| GET | `/routes/{roadid}/polyline` | JWT | 线路道路GPS轨迹 |
 | GET | `/routes/{roadid}/full` | JWT | 线路+实时+站点合并 |
 
 ---
@@ -265,27 +265,29 @@ Authorization: Bearer 你的token
 ```
 
 **地图连线用法**：
-1. 调 `/trajectory` 获取站点顺序
-2. 调 `/stations` 获取每站 GPS 坐标（用 `reserve2` 字段）
-3. 按 `order` 排序，在地图上依次连线
+1. 调 `/polyline` 直接获取道路 GPS 轨迹（推荐，精确到道路级）
+2. 或调 `/stations` 获取站点坐标（用 `reserve2` 字段）连线
 
 ---
 
-### GET /routes/{roadid}/polyline（线路平滑轨迹）
+### GET /routes/{roadid}/polyline（线路道路GPS轨迹）
 
-> 用高德路径规划 API 按站点坐标生成实际道路轨迹（非直线连接）。
+> 数据源：调度平台 `BsRoadline` 接口，直接获取道路级 GPS 轨迹点（精确到每段道路）。
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | roadid | string | 线路 ID |
+| direction | string | `up`=上行(roadtype=2)，`down`=下行(roadtype=1)，默认下行 |
 
 **响应字段**：
 
 | 字段 | 说明 |
 |------|------|
 | `roadid` | 线路 ID |
-| `points` | **路径坐标数组**（有序，`[{lng, lat}, ...]`） |
-| `count` | 坐标点数（通常数百至上千个） |
+| `points` | **道路GPS轨迹坐标**（有序，`[{lng, lat, order}, ...]`） |
+| `count` | 轨迹点数（通常 200+ 个精确道路坐标） |
+
+**坐标格式**：十进制经纬度（`lng`=经度, `lat`=纬度）
 
 **地图画线用法**：
 ```javascript
@@ -294,6 +296,9 @@ new AMap.Polyline({
   path: points.map(p => [p.lng, p.lat]),
   strokeColor: '#1890ff', strokeWeight: 6
 })
+
+// Leaflet
+L.polyline(points.map(p => [p.lat, p.lng]), {color: '#1890ff', weight: 6}).addTo(map)
 ```
 
 ---

@@ -167,63 +167,38 @@ class DispatchClient:
                 stations.extend(result)
         return stations if stations else None
 
-    def get_route_polyline(self, roadid: str, amap_key: str = None) -> list | None:
+    def get_route_polyline(self, roadid: str, roadtype: int = 1) -> list | None:
         """
-        用高德路径规划API按站点坐标生成线路轨迹
+        获取线路道路GPS轨迹（BsRoadline 接口）
         :param roadid: 线路ID
-        :param amap_key: 高德API key
-        :return: [{lng, lat}, ...] 路径坐标数组
+        :param roadtype: 方向（1=下行，2=上行，默认1）
+        :return: [{lng, lat, order}, ...] 有序路径坐标
         """
-        if not amap_key:
-            return None
-        # 获取上行站点（含GPS坐标）
-        stations = self.get_stations(roadid=roadid, roadtype=2)
-        if not stations or len(stations) < 2:
-            return None
+        points = []
+        page = 0
+        while True:
+            path = f'/BsRoadline/pageJson.koala?roadid={roadid}&billtype={roadtype}&page={page}&pagesize=500'
+            result = self._request(path)
+            if not isinstance(result, dict) or 'data' not in result:
+                break
+            items = result['data']
+            if not items:
+                break
+            for item in items:
+                gps = item.get('reserve2', '')
+                if gps and ',' in gps:
+                    parts = gps.split(',')
+                    try:
+                        lat, lng = float(parts[0]), float(parts[1])
+                        points.append({'lng': lng, 'lat': lat, 'order': item.get('gpsorder', 0)})
+                    except ValueError:
+                        continue
+            if len(items) < 500:
+                break
+            page += 1
         
-        # 提取坐标（reserve2 格式: "lat,lng"）
-        coords = []
-        for st in stations:
-            gps = st.get('reserve2', '')
-            if gps and ',' in gps:
-                parts = gps.split(',')
-                try:
-                    lat, lng = float(parts[0]), float(parts[1])
-                    coords.append((lng, lat))  # 高德用 (lng,lat)
-                except ValueError:
-                    continue
-        
-        if len(coords) < 2:
-            return None
-        
-        # 用高德驾车路径规划逐段计算
-        all_points = []
-        import json as _json
-        for i in range(len(coords) - 1):
-            origin = f"{coords[i][0]},{coords[i][1]}"
-            dest = f"{coords[i+1][0]},{coords[i+1][1]}"
-            # 途经点：中间站点
-            waypoints = ''
-            if i + 2 < len(coords):
-                wp = [f"{c[0]},{c[1]}" for c in coords[i+2:min(i+5, len(coords))]]
-                waypoints = f"&waypoints={';'.join(wp)}"
-            
-            url = f'https://restapi.amap.com/v3/direction/driving?origin={origin}&destination={dest}{waypoints}&key={amap_key}&extensions=base&strategy=2'
-            try:
-                req = urllib.request.Request(url)
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    data = _json.loads(resp.read().decode('utf-8'))
-                if data.get('status') == '1':
-                    path_str = data.get('route', {}).get('paths', [{}])[0].get('steps', [])
-                    for step in path_str:
-                        for pt in step.get('polyline', '').split(';'):
-                            if ',' in pt:
-                                lng, lat = pt.split(',')
-                                all_points.append({'lng': float(lng), 'lat': float(lat)})
-            except Exception:
-                continue
-        
-        return all_points if all_points else None
+        points.sort(key=lambda x: x['order'])
+        return points if points else None
 
     def get_route_trajectory(self, roadid: str) -> dict | None:
         """
