@@ -170,7 +170,10 @@ def api_get_route_polyline(roadid):
     roadtype = request.args.get('direction', '')
     rt = 2 if roadtype == 'up' else 1
     points = dispatch_client.get_route_polyline(roadid, roadtype=rt)
-    if points is None:
+    if not points:
+        # 该方向无数据时尝试另一方向
+        points = dispatch_client.get_route_polyline(roadid, roadtype=(2 if rt == 1 else 1))
+    if not points:
         return _err(502, '轨迹数据获取失败')
     return _ok({'roadid': roadid, 'points': points, 'count': len(points)})
 

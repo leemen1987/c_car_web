@@ -197,7 +197,7 @@ class DispatchClient:
                 break
             page += 1
         
-        points.sort(key=lambda x: x['order'])
+        points.sort(key=lambda x: int(x['order']) if isinstance(x['order'], (int, float, str)) and str(x['order']).lstrip('-').isdigit() else 0)
         return points if points else None
 
     def get_route_trajectory(self, roadid: str) -> dict | None:
