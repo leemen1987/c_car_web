@@ -55,6 +55,10 @@ def init_api_logging(app):
                     user_agent=request.headers.get('User-Agent', '')[:255]
                 )
                 db.session.add(log)
+                # 每次写入时顺带清理7天前的日志
+                from datetime import datetime, timedelta
+                cutoff = datetime.now() - timedelta(days=7)
+                ApiLog.query.filter(ApiLog.created_at < cutoff).delete()
                 db.session.commit()
             except Exception:
                 db.session.rollback()
