@@ -1705,7 +1705,7 @@ const onImportFileChange = (e) => {
 
         // 错误检查
         let _error = ''
-        if (!dep) _error = '缺出车时间'
+        if (!depTime) _error = '缺出车时间'
         else if (!client_name) _error = '缺用车方'
 
         // 车型（核定载人数）
