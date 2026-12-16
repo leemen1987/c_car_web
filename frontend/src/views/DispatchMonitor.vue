@@ -55,7 +55,7 @@
       <el-divider>访问量统计</el-divider>
       <div style="margin-bottom:12px;display:flex;gap:10px;align-items:center">
         <el-date-picker v-model="statRange" type="daterange" format="YYYY-MM-DD" value-format="YYYY-MM-DD"
-          start-placeholder="开始日期" end-placeholder="结束日期" clearable style="width:240px" />
+          start-placeholder="开始日期" end-placeholder="结束日期" clearable class="monitor-date-range" />
         <el-radio-group v-model="statGroup" @change="loadStats">
           <el-radio value="hour">按小时</el-radio>
           <el-radio value="day">按天</el-radio>
@@ -77,7 +77,7 @@
       <el-divider>API 调用记录</el-divider>
       <div style="margin-bottom:12px;display:flex;gap:10px;align-items:center">
         <el-date-picker v-model="logRange" type="daterange" format="YYYY-MM-DD" value-format="YYYY-MM-DD"
-          start-placeholder="开始日期" end-placeholder="结束日期" clearable style="width:240px" />
+          start-placeholder="开始日期" end-placeholder="结束日期" clearable class="monitor-date-range" />
         <el-button size="small" @click="loadLogs">查询</el-button>
       </div>
       <el-table :data="logs" border stripe size="small" style="width:100%" max-height="300">
@@ -302,9 +302,38 @@ const loadLogs = async () => {
   } catch (e) {}
 }
 
-onMounted(() => {
+const autoGetToken = async () => {
+  try {
+    const res = await fetch('/api/dispatch/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'dispatch_admin', password: 'DUGkaGS2*EP7akrkYxaqi&' })
+    })
+    const data = await res.json()
+    if (data.code === 200) testToken.value = data.data.token
+  } catch (e) {}
+}
+
+onMounted(async () => {
   checkHealth()
+  await autoGetToken()
   loadStats()
   loadLogs()
 })
 </script>
+
+<style scoped>
+:deep(.monitor-date-range) {
+  width: 220px !important;
+  max-width: 220px !important;
+}
+:deep(.monitor-date-range .el-range-input) {
+  font-size: 12px;
+  width: 72px !important;
+  min-width: 60px !important;
+}
+:deep(.monitor-date-range .el-range-separator) {
+  width: 20px !important;
+  padding: 0 !important;
+}
+</style>
