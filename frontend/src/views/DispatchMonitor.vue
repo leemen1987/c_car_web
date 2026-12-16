@@ -51,6 +51,57 @@
       <div v-if="testResult" style="margin-top:12px">
         <el-input v-model="testResult" type="textarea" :rows="6" readonly />
       </div>
+      <!-- 访问量图表 -->
+      <el-divider>访问量统计</el-divider>
+      <div style="margin-bottom:12px;display:flex;gap:10px;align-items:center">
+        <el-date-picker v-model="statRange" type="daterange" format="YYYY-MM-DD" value-format="YYYY-MM-DD"
+          start-placeholder="开始日期" end-placeholder="结束日期" clearable style="width:240px" />
+        <el-radio-group v-model="statGroup" @change="loadStats">
+          <el-radio value="hour">按小时</el-radio>
+          <el-radio value="day">按天</el-radio>
+        </el-radio-group>
+        <el-button size="small" @click="loadStats">刷新</el-button>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:3px;height:160px;padding:10px;background:#f8fafc;border-radius:6px">
+        <div v-for="(stat, i) in logStats" :key="i" style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:20px">
+          <div :title="stat.time + ': ' + stat.count + '次'" :style="{
+            width: '100%', maxWidth: '30px',
+            height: statHeight(stat.count) + 'px',
+            background: '#409eff', borderRadius: '3px 3px 0 0'
+          }"></div>
+          <span style="font-size:10px;color:#909399;margin-top:4px;white-space:nowrap">{{ statLabel(stat.time) }}</span>
+        </div>
+      </div>
+
+      <!-- 调用记录 -->
+      <el-divider>API 调用记录</el-divider>
+      <div style="margin-bottom:12px;display:flex;gap:10px;align-items:center">
+        <el-date-picker v-model="logRange" type="daterange" format="YYYY-MM-DD" value-format="YYYY-MM-DD"
+          start-placeholder="开始日期" end-placeholder="结束日期" clearable style="width:240px" />
+        <el-button size="small" @click="loadLogs">查询</el-button>
+      </div>
+      <el-table :data="logs" border stripe size="small" style="width:100%" max-height="300">
+        <el-table-column prop="created_at" label="时间" width="160" />
+        <el-table-column prop="endpoint" label="接口" min-width="250" show-overflow-tooltip />
+        <el-table-column prop="method" label="方法" width="70" align="center" />
+        <el-table-column label="状态" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status_code < 300 ? 'success' : (row.status_code < 500 ? 'warning' : 'danger')" size="small">{{ row.status_code }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="耗时" width="80" align="right">
+          <template #default="{ row }">{{ row.duration_ms }}ms</template>
+        </el-table-column>
+        <el-table-column prop="client_ip" label="IP" width="130" />
+      </el-table>
+      <el-pagination
+        v-model:current-page="logPage"
+        :total="logTotal"
+        :page-size="50"
+        layout="total, prev, pager, next"
+        style="margin-top:12px;justify-content:flex-end"
+        @current-change="loadLogs"
+      />
     </el-card>
   </div>
 </template>
@@ -199,7 +250,61 @@ const testRealtime = async () => {
   }
 }
 
+// 访问量统计
+const statRange = ref(null)
+const statGroup = ref('hour')
+const logStats = ref([])
+
+const statHeight = (count) => {
+  const max = Math.max(...logStats.value.map(s => s.count), 1)
+  return Math.max(4, (count / max) * 120)
+}
+const statLabel = (time) => {
+  return statGroup.value === 'hour' ? time.slice(11, 16) : time.slice(5, 10)
+}
+
+const loadStats = async () => {
+  try {
+    const params = { group: statGroup.value }
+    if (statRange.value && statRange.value.length === 2) {
+      params.start_date = statRange.value[0]
+      params.end_date = statRange.value[1]
+    }
+    const res = await fetch('/api/dispatch/logs/stats?' + new URLSearchParams(params), {
+      headers: { 'Authorization': 'Bearer ' + testToken.value }
+    })
+    const data = await res.json()
+    if (data.code === 200) logStats.value = data.data.stats
+  } catch (e) {}
+}
+
+// 调用记录
+const logRange = ref(null)
+const logPage = ref(1)
+const logTotal = ref(0)
+const logs = ref([])
+
+const loadLogs = async () => {
+  try {
+    const params = { page: logPage.value, page_size: 50 }
+    if (logRange.value && logRange.value.length === 2) {
+      params.start_date = logRange.value[0]
+      params.end_date = logRange.value[1]
+    }
+    const res = await fetch('/api/dispatch/logs?' + new URLSearchParams(params), {
+      headers: { 'Authorization': 'Bearer ' + testToken.value }
+    })
+    const data = await res.json()
+    if (data.code === 200) {
+      logs.value = data.data.list
+      logTotal.value = data.data.total
+    }
+  } catch (e) {}
+}
+
 onMounted(() => {
   checkHealth()
+  loadStats()
+  loadLogs()
 })
 </script>

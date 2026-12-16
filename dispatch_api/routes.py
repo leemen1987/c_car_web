@@ -178,6 +178,67 @@ def api_get_route_polyline(roadid):
     return _ok({'roadid': roadid, 'points': points, 'count': len(points)})
 
 
+# ==================== 调用日志 ====================
+
+@dispatch_bp.route('/logs', methods=['GET'])
+@token_required
+def api_get_logs():
+    """获取API调用记录（需 Token）"""
+    page = request.args.get('page', 1, type=int)
+    page_size = request.args.get('page_size', 50, type=int)
+    endpoint = request.args.get('endpoint', '')
+    start_date = request.args.get('start_date', '')
+    end_date = request.args.get('end_date', '')
+
+    from .api_log import ApiLog
+    query = ApiLog.query
+    if endpoint:
+        query = query.filter(ApiLog.endpoint.like(f'%{endpoint}%'))
+    if start_date:
+        query = query.filter(ApiLog.created_at >= start_date)
+    if end_date:
+        query = query.filter(ApiLog.created_at <= end_date + ' 23:59:59')
+
+    total = query.count()
+    logs = query.order_by(ApiLog.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    return _ok({'total': total, 'page': page, 'page_size': page_size, 'list': [l.to_dict() for l in logs]})
+
+
+@dispatch_bp.route('/logs/stats', methods=['GET'])
+@token_required
+def api_get_log_stats():
+    """获取API访问量统计（需 Token）"""
+    from sqlalchemy import func
+    from .api_log import ApiLog
+    from datetime import datetime as _dt
+
+    group = request.args.get('group', 'hour')  # hour | day
+    start_date = request.args.get('start_date', '')
+    end_date = request.args.get('end_date', '')
+
+    query = ApiLog.query
+    if start_date:
+        query = query.filter(ApiLog.created_at >= start_date)
+    if end_date:
+        query = query.filter(ApiLog.created_at <= end_date + ' 23:59:59')
+
+    if group == 'day':
+        label = func.date_format(ApiLog.created_at, '%Y-%m-%d')
+    else:
+        label = func.date_format(ApiLog.created_at, '%Y-%m-%d %H:00')
+
+    rows = query.with_entities(
+        label.label('time_label'),
+        func.count(ApiLog.id).label('count'),
+        func.avg(ApiLog.duration_ms).label('avg_ms')
+    ).group_by(label).order_by(label).all()
+
+    return _ok({
+        'group': group,
+        'stats': [{'time': str(r.time_label), 'count': r.count, 'avg_ms': round(r.avg_ms or 0)} for r in rows]
+    })
+
+
 # ==================== 健康检查 ====================
 
 @dispatch_bp.route('/health', methods=['GET'])
