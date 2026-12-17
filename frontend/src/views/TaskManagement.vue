@@ -1704,6 +1704,7 @@ const onImportFileChange = (e) => {
         else if (String(r[7] || '').trim()) status = 'scheduled'
 
         // 错误检查
+        const client_name = String(r[4] || '').trim()
         let _error = ''
         if (!depTime) _error = '缺出车时间'
         else if (!client_name) _error = '缺用车方'
@@ -1715,7 +1716,7 @@ const onImportFileChange = (e) => {
         if (_error) errCount++
       dataRows.push({
           _error,
-          client_name: String(r[4] || '').trim(),
+          client_name,
           departure: String(r[5] || '').trim(),
           destination: isSelfDrive ? '' : dest,
           departure_time: depTime,

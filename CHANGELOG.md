@@ -8,6 +8,7 @@
 - **自定义时间段访问量图表**：监控页支持日期范围选择查看任意时段调用量。
 
 ### 修复
+- **导入任务 `client_name is not defined`**：`TaskManagement.vue` 导入解析循环引用 `client_name` 但未定义（值在 push 时内联提取）。修复：错误检查前加 `const client_name = String(r[4] || '').trim()`，push 中复用变量。与 `dep is not defined` 同型错误。
 - **polyline 502 批量失败**：46 条线路中 24 条 BsRoadline 无轨迹数据（新线路/测试线路），代码返回 502。改为无数据时返回 200 + 空数组 `points: []`。批量验证全部 200。(`a2a8601`)
 - **导入任务 `dep is not defined`**：`TaskManagement.vue` 变量名笔误（定义 `depTime`，引用 `dep`）。修复：`dep` → `depTime`。(`26bc3bb`)
 - **631/632 下行无效站点**：下行站点名为 `..` 和 `...`（占位符）。`get_stations()` 增加过滤：站名为空或仅含点号的站点不返回。631 从 30 条→28 条（全为有效上行站点）。
