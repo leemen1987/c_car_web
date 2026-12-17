@@ -64,6 +64,7 @@
       </div>
       <div style="display:flex;align-items:flex-end;gap:3px;height:160px;padding:10px;background:#f8fafc;border-radius:6px">
         <div v-for="(stat, i) in logStats" :key="i" style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:20px">
+          <span style="font-size:10px;color:#606266;margin-bottom:2px">{{ stat.count }}</span>
           <div :title="stat.time + ': ' + stat.count + '次'" :style="{
             width: '100%', maxWidth: '30px',
             height: statHeight(stat.count) + 'px',
