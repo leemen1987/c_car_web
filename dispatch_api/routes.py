@@ -178,6 +178,24 @@ def api_get_route_polyline(roadid):
     return _ok({'roadid': roadid, 'points': points, 'count': len(points)})
 
 
+# ==================== 站点查线路 ====================
+
+@dispatch_bp.route('/stations/lookup', methods=['GET'])
+@token_required
+def api_lookup_routes_by_site():
+    """
+    按站名查找经过该站点的所有线路（需 Token）
+    查询参数: name=站名
+    """
+    name = request.args.get('name', '')
+    if not name:
+        return _err(400, '请提供站名')
+    routes = dispatch_client.lookup_routes_by_site(name)
+    if routes is None:
+        routes = []
+    return _ok({'site_name': name, 'route_count': len(routes), 'routes': routes})
+
+
 # ==================== 调用日志 ====================
 
 @dispatch_bp.route('/logs', methods=['GET'])

@@ -86,6 +86,7 @@ Authorization: Bearer 你的token
 | GET | `/routes/{roadid}/stations` | JWT | 线路站点（支持上下行） |
 | GET | `/routes/{roadid}/trajectory` | JWT | 线路站点轨迹（有序序列） |
 | GET | `/routes/{roadid}/polyline` | JWT | 线路道路GPS轨迹 |
+| GET | `/stations/lookup` | JWT | 按站名查经过的线路 |
 | GET | `/routes/{roadid}/full` | JWT | 线路+实时+站点合并 |
 
 ---
@@ -267,6 +268,25 @@ Authorization: Bearer 你的token
 **地图连线用法**：
 1. 调 `/polyline` 直接获取道路 GPS 轨迹（推荐，精确到道路级）
 2. 或调 `/stations` 获取站点坐标（用 `reserve2` 字段）连线
+
+---
+
+### GET /stations/lookup（按站名查线路）
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| name | string | 站名（如"义祠站"） |
+
+**响应字段**：
+
+| 字段 | 说明 |
+|------|------|
+| `site_name` | 站名 |
+| `route_count` | 经过的线路数 |
+| `routes` | 线路列表 |
+| `routes[].roadid` | 线路 ID |
+| `routes[].roadname` | 线路名称 |
+| `routes[].directions` | **经过方向**（["上行", "下行"]） |
 
 ---
 

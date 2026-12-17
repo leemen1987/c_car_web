@@ -167,6 +167,44 @@ class DispatchClient:
                 stations.extend(result)
         return stations if stations else None
 
+    def lookup_routes_by_site(self, site_name: str) -> list | None:
+        """
+        按站名查找经过该站点的所有线路（BsRoadsite siteName 查询）
+        :param site_name: 站名（如"义祠站"）
+        :return: [{roadid, roadname, directions: [上行/下行]}, ...]
+        """
+        from collections import defaultdict
+        import urllib.parse
+        encoded = urllib.parse.quote(site_name)
+        all_items = []
+        page = 0
+        while True:
+            path = f'/BsRoadsite/pageJson.koala?page={page}&pagesize=200&siteName={encoded}'
+            result = self._request(path)
+            if not isinstance(result, dict) or 'data' not in result:
+                break
+            items = result['data']
+            if not items:
+                break
+            all_items.extend(items)
+            if len(items) < 200:
+                break
+            page += 1
+
+        routes = defaultdict(lambda: {'roadid': '', 'roadname': '', 'directions': []})
+        for st in all_items:
+            rid = st.get('roadid')
+            if not rid:
+                continue
+            name = st.get('roadName', '')
+            d = st.get('sitedirection', '')
+            if rid not in routes:
+                routes[rid] = {'roadid': rid, 'roadname': name, 'directions': []}
+            if d and d not in routes[rid]['directions']:
+                routes[rid]['directions'].append(d)
+
+        return list(routes.values()) if routes else None
+
     def get_route_polyline(self, roadid: str, roadtype: int = 1) -> list | None:
         """
         获取线路道路GPS轨迹（BsRoadline 接口）
