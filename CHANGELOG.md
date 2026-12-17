@@ -1,5 +1,23 @@
 # 更新日志
 
+## 2026-12-16（站点查线路API + 调度API监控 + 导入修复 + 站点过滤）
+
+### 功能新增
+- **站点→线路反查接口** `GET /api/dispatch/stations/lookup?name=站名`：返回经过该站点的所有线路（含上下行方向），已验证义祠站返回 35 条线路。API 文档已补充。
+- **调度API监控页** `DispatchMonitor.vue`：SVG 柱状图（按小时/天聚合）+ 调用记录表（分页+筛选）+ 日期选择器。`dispatch_api/api_log.py` 记录所有 `/api/dispatch/` 调用（endpoint/method/status_code/duration_ms/client_ip）。7 天自动清理。
+- **自定义时间段访问量图表**：监控页支持日期范围选择查看任意时段调用量。
+
+### 修复
+- **polyline 502 批量失败**：46 条线路中 24 条 BsRoadline 无轨迹数据（新线路/测试线路），代码返回 502。改为无数据时返回 200 + 空数组 `points: []`。批量验证全部 200。(`a2a8601`)
+- **导入任务 `dep is not defined`**：`TaskManagement.vue` 变量名笔误（定义 `depTime`，引用 `dep`）。修复：`dep` → `depTime`。(`26bc3bb`)
+- **631/632 下行无效站点**：下行站点名为 `..` 和 `...`（占位符）。`get_stations()` 增加过滤：站名为空或仅含点号的站点不返回。631 从 30 条→28 条（全为有效上行站点）。
+- **API日志过量**：限制 7 天自动清理（after_request 内同事务 delete）。
+
+### 提交记录
+- `7633a09` feat: 新增按站名查线路接口（含上下行方向）
+- `a2a8601` fix: polyline无轨迹数据时返回空数组（不再502）
+- `26bc3bb` fix: 导入任务dep is not defined — 变量名笔误dep→depTime
+
 ## 2026-10-25~11-10（客户确认+企微消息+Excel导入+汇总页+性能优化）
 
 ### 功能新增

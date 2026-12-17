@@ -165,6 +165,8 @@ class DispatchClient:
                 stations.extend(result['data'])
             elif isinstance(result, list):
                 stations.extend(result)
+        # 过滤无效站点（站名为空或仅含点号）
+        stations = [st for st in stations if st.get('siteName') and st['siteName'].strip('.').strip()]
         return stations if stations else None
 
     def lookup_routes_by_site(self, site_name: str) -> list | None:
