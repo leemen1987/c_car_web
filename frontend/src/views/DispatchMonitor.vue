@@ -62,16 +62,20 @@
         </el-radio-group>
         <el-button size="small" @click="loadStats">刷新</el-button>
       </div>
-      <div style="display:flex;align-items:flex-end;gap:3px;height:160px;padding:10px;background:#f8fafc;border-radius:6px">
-        <div v-for="(stat, i) in logStats" :key="i" style="display:flex;flex-direction:column;align-items:center;flex:1;min-width:20px">
-          <span style="font-size:10px;color:#606266;margin-bottom:2px">{{ stat.count }}</span>
-          <div :title="stat.time + ': ' + stat.count + '次'" :style="{
-            width: '100%', maxWidth: '30px',
-            height: statHeight(stat.count) + 'px',
-            background: '#409eff', borderRadius: '3px 3px 0 0'
-          }"></div>
-          <span style="font-size:10px;color:#909399;margin-top:4px;white-space:nowrap">{{ statLabel(stat.time) }}</span>
-        </div>
+      <div style="overflow-x:auto;background:#f8fafc;border-radius:6px;padding:10px">
+        <svg :viewBox="'0 0 ' + chartW + ' 220'" :width="chartW" height="220" style="display:block">
+          <!-- Y轴参考线 -->
+          <line v-for="tick in yTicks" :key="'g'+tick.val" :x1="chartPad.left" :x2="chartW - chartPad.right" :y1="tick.y" :y2="tick.y" stroke="#e4e7ed" stroke-dasharray="4,3" />
+          <text v-for="tick in yTicks" :key="'t'+tick.val" :x="chartPad.left - 6" :y="tick.y + 4" text-anchor="end" font-size="10" fill="#909399">{{ tick.val }}</text>
+          <!-- 折线 -->
+          <polyline :points="linePoints" fill="none" stroke="#409eff" stroke-width="2" stroke-linejoin="round" />
+          <!-- 数据点 + 数值 -->
+          <g v-for="(p, i) in chartPoints" :key="i">
+            <circle :cx="p.x" :cy="p.y" r="4" fill="#409eff" stroke="#fff" stroke-width="1.5" />
+            <text :x="p.x" :y="p.y - 10" text-anchor="middle" font-size="11" font-weight="bold" fill="#303133">{{ p.count }}</text>
+            <text :x="p.x" :y="chartH - 8" text-anchor="middle" font-size="10" fill="#909399">{{ p.label }}</text>
+          </g>
+        </svg>
       </div>
 
       <!-- 调用记录 -->
@@ -108,7 +112,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../utils/api'
 
@@ -252,17 +256,39 @@ const testRealtime = async () => {
 }
 
 // 访问量统计
-const statRange = ref(null)
+const _today = new Date().toISOString().slice(0, 10)
+const statRange = ref([_today, _today])
 const statGroup = ref('hour')
 const logStats = ref([])
 
-const statHeight = (count) => {
-  const max = Math.max(...logStats.value.map(s => s.count), 1)
-  return Math.max(4, (count / max) * 120)
-}
 const statLabel = (time) => {
   return statGroup.value === 'hour' ? time.slice(11, 16) : time.slice(5, 10)
 }
+
+// SVG 折线图
+const chartH = 220
+const chartPad = { top: 25, right: 20, bottom: 35, left: 45 }
+const chartW = computed(() => Math.max(600, logStats.value.length * 60))
+const chartMax = computed(() => Math.max(...logStats.value.map(s => s.count), 1))
+const chartPoints = computed(() => {
+  const n = logStats.value.length
+  if (!n) return []
+  const step = (chartW.value - chartPad.left - chartPad.right) / Math.max(n - 1, 1)
+  return logStats.value.map((s, i) => ({
+    x: chartPad.left + i * step,
+    y: chartPad.top + (1 - s.count / chartMax.value) * (chartH - chartPad.top - chartPad.bottom),
+    count: s.count,
+    label: statLabel(s.time)
+  }))
+})
+const linePoints = computed(() => chartPoints.value.map(p => `${p.x},${p.y}`).join(' '))
+const yTicks = computed(() => {
+  const max = chartMax.value
+  return [0, Math.round(max / 2), max].map(val => ({
+    val,
+    y: chartPad.top + (1 - val / max) * (chartH - chartPad.top - chartPad.bottom)
+  }))
+})
 
 const loadStats = async () => {
   try {

@@ -7,6 +7,9 @@
 - **调度API监控页** `DispatchMonitor.vue`：SVG 柱状图（按小时/天聚合）+ 调用记录表（分页+筛选）+ 日期选择器。`dispatch_api/api_log.py` 记录所有 `/api/dispatch/` 调用（endpoint/method/status_code/duration_ms/client_ip）。7 天自动清理。
 - **自定义时间段访问量图表**：监控页支持日期范围选择查看任意时段调用量。
 
+### 界面优化（2026-12-18）
+- **调度API监控折线图**：访问量统计柱状图改为 SVG 折线图（数据点+数值标签+Y轴刻度），默认显示当日数据。自适应宽度，横向滚动。
+
 ### 安全加固（2026-12-18）
 - **nginx 升级 1.30.5 → 1.30.9**：修复 21 个 CVE（其中 CVE-2026-137663 use-after-free 与本机相关）。纯 HTTP 反向代理配置，升级风险低。
 - **fail2ban 规则加强**：attack jail maxretry 10→3、bantime 1h→7天；probe jail maxretry 5→2、bantime 1天→30天；findtime 均扩至 1 小时。
