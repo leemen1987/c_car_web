@@ -7,6 +7,12 @@
 - **调度API监控页** `DispatchMonitor.vue`：SVG 柱状图（按小时/天聚合）+ 调用记录表（分页+筛选）+ 日期选择器。`dispatch_api/api_log.py` 记录所有 `/api/dispatch/` 调用（endpoint/method/status_code/duration_ms/client_ip）。7 天自动清理。
 - **自定义时间段访问量图表**：监控页支持日期范围选择查看任意时段调用量。
 
+### 安全加固（2026-12-18）
+- **nginx 升级 1.30.5 → 1.30.9**：修复 21 个 CVE（其中 CVE-2026-137663 use-after-free 与本机相关）。纯 HTTP 反向代理配置，升级风险低。
+- **fail2ban 规则加强**：attack jail maxretry 10→3、bantime 1h→7天；probe jail maxretry 5→2、bantime 1天→30天；findtime 均扩至 1 小时。
+- **iptables 封禁 23 个攻击 IP**：近一周活跃攻击源（含 45.148.10.152 TLS 探测、104.28.x.x 凭证窃取、35.210.x.x phpmyadmin 扫描）。
+- **排查结论**：近一周 52 万请求中 4.7 万次攻击全部被拦截，无真实泄露。攻击模式：@fs 路径穿越(236)、.env 窃取(154)、/proc/self(68)。
+
 ### 修复
 - **导入任务 `client_name is not defined`**：`TaskManagement.vue` 导入解析循环引用 `client_name` 但未定义（值在 push 时内联提取）。修复：错误检查前加 `const client_name = String(r[4] || '').trim()`，push 中复用变量。与 `dep is not defined` 同型错误。
 - **polyline 502 批量失败**：46 条线路中 24 条 BsRoadline 无轨迹数据（新线路/测试线路），代码返回 502。改为无数据时返回 200 + 空数组 `points: []`。批量验证全部 200。(`a2a8601`)
