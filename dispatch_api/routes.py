@@ -166,16 +166,77 @@ def api_get_route_trajectory(roadid):
 @dispatch_bp.route('/routes/<roadid>/polyline', methods=['GET'])
 @token_required
 def api_get_route_polyline(roadid):
-    """获取线路道路GPS轨迹（BsRoadline，需 Token）"""
-    roadtype = request.args.get('direction', '')
-    rt = 2 if roadtype == 'up' else 1
-    points = dispatch_client.get_route_polyline(roadid, roadtype=rt)
-    if not points:
-        # 该方向无数据时尝试另一方向
-        points = dispatch_client.get_route_polyline(roadid, roadtype=(2 if rt == 1 else 1))
-    if not points:
-        points = []
-    return _ok({'roadid': roadid, 'points': points, 'count': len(points)})
+    """
+    获取线路 GPS 画线轨迹（上下行分离，需 Token）
+    查询参数: direction=up|down（可选，不传返回全部方向）
+    数据源: route_gps_points 表（从线路画线_上下行分离.xlsx 导入）
+    """
+    from datetime import datetime
+    from collections import defaultdict
+    from models import db as _db
+    from dispatch_api.models_gps import RouteGpsMeta, RouteGpsPoint
+
+    dir_filter = request.args.get('direction', '')
+
+    # 查元信息
+    metas = RouteGpsMeta.query.filter_by(roadid=roadid).all()
+    if not metas:
+        return _ok({'roadid': roadid, 'roadname': '', 'dataDate': None,
+                     'availableDirections': [], 'directions': {}, 'points': [], 'count': 0})
+
+    meta_by_dir = {m.direction: m for m in metas}
+    available = sorted(meta_by_dir.keys(), key=lambda d: 0 if d == 'up' else 1)
+
+    # 查点数据
+    q = RouteGpsPoint.query.filter_by(roadid=roadid)
+    if dir_filter in ('up', 'down'):
+        q = q.filter_by(direction=dir_filter)
+    points = q.order_by(RouteGpsPoint.direction, RouteGpsPoint.segment_no, RouteGpsPoint.seq).all()
+
+    # 按方向+分段组织
+    dirs = {}
+    dirs_to_build = [dir_filter] if dir_filter in ('up', 'down') else ['up', 'down']
+    for d in dirs_to_build:
+        if d not in meta_by_dir:
+            continue
+        m = meta_by_dir[d]
+        dir_pts = [p for p in points if p.direction == d]
+        seg_map = defaultdict(list)
+        for p in dir_pts:
+            seg_map[p.segment_no].append(p)
+        segments = []
+        for seg_no in sorted(seg_map.keys()):
+            seg_pts = sorted(seg_map[seg_no], key=lambda x: x.seq)
+            segments.append({
+                'segmentNo': seg_no,
+                'points': [{'seq': p.seq, 'time': p.captured_at.strftime('%Y-%m-%d %H:%M:%S'),
+                            'lng': float(p.lon), 'lat': float(p.lat)} for p in seg_pts]
+            })
+        dirs[d] = {
+            'label': '上行' if d == 'up' else '下行',
+            'pointCount': m.point_count,
+            'segmentCount': m.segment_count,
+            'segments': segments,
+        }
+
+    # 向后兼容：扁平 points 数组（取第一个可用方向）
+    flat = []
+    for d in available:
+        if d in dirs:
+            for seg in dirs[d]['segments']:
+                flat.extend(seg['points'])
+            break
+
+    first_meta = metas[0]
+    return _ok({
+        'roadid': roadid,
+        'roadname': first_meta.roadname or '',
+        'dataDate': first_meta.data_date.isoformat() if first_meta.data_date else None,
+        'availableDirections': available,
+        'directions': dirs,
+        'points': flat,
+        'count': len(flat),
+    })
 
 
 # ==================== 站点查线路 ====================

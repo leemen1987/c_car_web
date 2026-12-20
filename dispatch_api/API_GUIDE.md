@@ -85,7 +85,7 @@ Authorization: Bearer 你的token
 | GET | `/routes/{roadid}/bus-realtime` | JWT | 实时发车数据 |
 | GET | `/routes/{roadid}/stations` | JWT | 线路站点（支持上下行） |
 | GET | `/routes/{roadid}/trajectory` | JWT | 线路站点轨迹（有序序列） |
-| GET | `/routes/{roadid}/polyline` | JWT | 线路道路GPS轨迹 |
+| GET | `/routes/{roadid}/polyline` | JWT | 线路GPS画线轨迹（上下行分离） |
 | GET | `/stations/lookup` | JWT | 按站名查经过的线路 |
 | GET | `/routes/{roadid}/full` | JWT | 线路+实时+站点合并 |
 
@@ -290,32 +290,63 @@ Authorization: Bearer 你的token
 
 ---
 
-### GET /routes/{roadid}/polyline（线路道路GPS轨迹）
+### GET /routes/{roadid}/polyline（线路GPS画线轨迹，上下行分离）
 
-> 数据源：调度平台 `BsRoadline` 接口，道路级 GPS 轨迹点。
-> **注意**：调度平台只提供**单方向**道路轨迹（不区分上下行），上行/下行道路基本重合，共用一条轨迹线。
+> 数据源：本地 GPS 画线数据库（41 条线路，141,158 个精确道路级坐标点，上下行分离）。
 
 | 参数 | 类型 | 说明 |
 |------|------|------|
 | roadid | string | 线路 ID |
-| direction | string | `up`/`down`（因数据不分方向，两个值返回同一轨迹） |
+| direction | string | `up`/`down`（可选，不传返回全部方向） |
 
 **响应字段**：
 
 | 字段 | 说明 |
 |------|------|
 | `roadid` | 线路 ID |
-| `points` | **道路GPS轨迹坐标**（有序，`[{lng, lat, order}, ...]`） |
-| `count` | 轨迹点数（通常 200+ 个精确道路坐标） |
+| `roadname` | 线路名称 |
+| `dataDate` | 数据采集日期 |
+| `availableDirections` | 可用方向数组 `["up","down"]` 或 `["up"]` |
+| `directions` | 按方向分组的轨迹数据（见下方结构） |
+| `points` | 向后兼容：扁平坐标数组 `[{lng, lat, seq, time}]`（取第一个可用方向） |
+| `count` | 扁平坐标数 |
 
-**坐标格式**：十进制经纬度（`lng`=经度, `lat`=纬度）
+**directions 结构**（每个方向）：
+
+| 字段 | 说明 |
+|------|------|
+| `label` | 中文方向（上行/下行） |
+| `pointCount` | 该方向点数 |
+| `segmentCount` | 分段数（通常 1，635 为 5） |
+| `segments` | 分段数组（见下方） |
+
+**segments 结构**（每个分段）：
+
+| 字段 | 说明 |
+|------|------|
+| `segmentNo` | 分段号（1..N） |
+| `points` | 有序坐标点 `[{seq, time, lng, lat}]` |
+
+**特殊线路说明**：
+- **6 条仅上行线路**（610A/610B/612A/615/633A/义祠至风采实验学校）：`availableDirections: ["up"]`，无下行数据
+- **635**：当天多次往返，上行/下行各分 5 段（`segmentCount: 5`）。**不要跨段连线**，段间是候班/再次发车
+- **631/632**（环线）：无画线数据，`availableDirections: []`
+
+**坐标格式**：十进制经纬度（`lng`=经度 112.26~112.81, `lat`=纬度 22.03~22.65），保留 6 位小数
 
 **地图画线用法**：
 ```javascript
-// Leaflet
-L.polyline(points.map(p => [p.lat, p.lng]), {color: '#1890ff', weight: 6}).addTo(map)
+// Leaflet — 按方向和分段画线
+const dir = data.directions.up  // 或 data.directions.down
+dir.segments.forEach(seg => {
+  L.polyline(seg.points.map(p => [p.lat, p.lng]), {
+    color: '#1890ff', weight: 6
+  }).addTo(map)
+})
 
-// 通用：将 points 数组按顺序连线即可
+// 仅画单方向
+const pts = data.directions.up.segments.flatMap(s => s.points)
+L.polyline(pts.map(p => [p.lat, p.lng]), {color: '#1890ff', weight: 6}).addTo(map)
 ```
 
 ---
