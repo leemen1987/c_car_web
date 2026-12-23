@@ -83,6 +83,7 @@ Authorization: Bearer 你的token
 | POST | `/login` | 否 | 获取 JWT Token |
 | GET | `/routes` | JWT | 线路列表 |
 | GET | `/routes/{roadid}/bus-realtime` | JWT | 实时发车数据 |
+| GET | `/routes/{roadid}/schedule` | JWT | 全天发班时刻表（排班计划） |
 | GET | `/routes/{roadid}/stations` | JWT | 线路站点（支持上下行） |
 | GET | `/routes/{roadid}/trajectory` | JWT | 线路站点轨迹（有序序列） |
 | GET | `/routes/{roadid}/polyline` | JWT | 线路GPS画线轨迹（上下行分离） |
@@ -219,6 +220,35 @@ Authorization: Bearer 你的token
   = 十进制 22 + 19.3483/60 = 22.3225°, 112 + 40.3361/60 = 112.6723°
 ```
 **直接用 `reserve2` 字段**（已是十进制经纬度），如 `22.32587,112.68375`。
+
+---
+
+### GET /routes/{roadid}/schedule（全天发班时刻表）
+
+> 数据源：调度平台排班计划（`DhPschedulebtime`，按当日 billid 如 `20261223-001` 查询）。
+> 返回当日**全部发车时刻**（含全部班次），不只是当前在线车辆。
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| roadid | string | 线路 ID（路径参数） |
+| date | string | 可选，`YYYY-MM-DD`，默认今天 |
+
+**响应字段**：
+
+| 字段 | 说明 |
+|------|------|
+| `roadid` | 线路 ID |
+| `date` | 日期（YYYY-MM-DD） |
+| `billid` | 平台排班单号（如 `20261223-001`） |
+| `count` | 当天发班总次数 |
+| `times` | **全天发班时刻数组**（`HH:MM`，按时间升序，含重复） |
+| `tracks` | 按班次号(tracksNo)分组的时刻：`[{tracksNo, times: [HH:MM, ...]}]` |
+
+**示例**（605 路，2026-12-23）：`count: 69`，`times: ["06:20","06:20","06:40", ...]`
+`tracks: [{tracksNo: 1, times: ["06:20","06:20","15:40","15:05"]}, ...]`
+
+> 说明：平台 `bustime1..25` 列不含方向字段，`times` 为双向合并的全天发班时刻；`tracks` 为原平台班次分组。
+> 结果有 10 分钟内存缓存，减少平台请求。
 
 ---
 

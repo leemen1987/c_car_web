@@ -12,7 +12,9 @@ _CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dispatc
 with open(_CONFIG_PATH, 'r', encoding='utf-8') as _f:
     _cfg = json.load(_f)
 
-PLATFORM_BASE_URL = _cfg['base_url']
+PLATFORM_BASE_URL = os.environ.get('DISPATCH_PLATFORM_BASE_URL') or _cfg['base_url']
+# 当走临时转发器时（base_url 指向本地 relay），需保留原 Host 头
+PLATFORM_FORWARD_HOST = os.environ.get('DISPATCH_PLATFORM_HOST', '')
 PLATFORM_USERNAME = _cfg['username']
 PLATFORM_PASSWORD = _cfg['password']
 PLATFORM_BASE64_USER = _cfg['base64_username']

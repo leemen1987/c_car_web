@@ -2,10 +2,15 @@
 调度平台 API 路由定义
 所有需要认证的端点使用 @token_required 装饰器
 """
+import time
+
 from flask import Blueprint, request, jsonify
 
 from .auth import token_required, generate_token, verify_password
 from .platform_client import dispatch_client
+
+_schedule_cache = {}
+_SCHEDULE_CACHE_TTL = 600
 
 dispatch_bp = Blueprint('dispatch', __name__, url_prefix='/api/dispatch')
 
@@ -113,6 +118,28 @@ def api_get_bus_realtime(roadid):
         'buses': buses,
         'count': len(buses),
     })
+
+
+@dispatch_bp.route('/routes/<roadid>/schedule', methods=['GET'])
+@token_required
+def api_get_route_schedule(roadid):
+    """
+    获取线路全天发班时刻表（需 JWT 认证）
+    查询参数: date=YYYY-MM-DD（可选，默认今天）
+    数据源: 调度平台排班计划（DhPschedulebtime）
+    """
+    date_str = request.args.get('date', '').strip()
+    cache_key = (roadid, date_str or 'today')
+    now = time.time()
+    cached = _schedule_cache.get(cache_key)
+    if cached and now - cached[0] < _SCHEDULE_CACHE_TTL:
+        return _ok(cached[1])
+
+    data = dispatch_client.get_route_schedule(roadid, date_str or None)
+    if data is None:
+        return _err(502, '调度平台排班数据获取失败，请稍后重试')
+    _schedule_cache[cache_key] = (now, data)
+    return _ok(data)
 
 
 # ==================== 线路详情 + 实时 ====================

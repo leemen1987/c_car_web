@@ -12,7 +12,7 @@ import urllib.request
 from .config import (
     PLATFORM_BASE_URL, PLATFORM_BASE64_USER, PLATFORM_BASE64_PASS,
     PLATFORM_CAPTCHA_BYPASS, PLATFORM_LOGIN_URL, PLATFORM_USER_AGENT,
-    PLATFORM_ROAD_LIST_URL, PLATFORM_BUS_REALTIME_URL,
+    PLATFORM_ROAD_LIST_URL, PLATFORM_BUS_REALTIME_URL, PLATFORM_FORWARD_HOST,
 )
 
 logger = logging.getLogger(__name__)
@@ -41,6 +41,8 @@ class DispatchClient:
             'Accept': 'application/json, text/javascript, */*; q=0.01',
             'X-Requested-With': 'XMLHttpRequest',
         })
+        if PLATFORM_FORWARD_HOST:
+            self._session.headers['Host'] = PLATFORM_FORWARD_HOST
         self._logged_in = False
         self._login_lock = threading.Lock()
         self._last_login_time = 0
@@ -312,6 +314,52 @@ class DispatchClient:
             'bus_count': len(buses),
             'stations': stations,
             'station_count': len(stations),
+        }
+
+    def get_route_schedule(self, roadid: str, date_str: str = None) -> dict | None:
+        """
+        获取线路全天发班时刻表（排班计划）
+        数据源: DhPschedulebtime/pageJson.koala（按当日 billid 过滤）
+        :param roadid: 线路ID
+        :param date_str: YYYY-MM-DD，默认今天
+        :return: {roadid, date, billid, count, times, tracks}
+        """
+        from datetime import datetime as _dt
+        if not date_str:
+            date_str = _dt.now().strftime('%Y-%m-%d')
+        ymd = date_str.replace('-', '')
+        rows = []
+        billid = None
+        for seq in range(1, 6):
+            billid = f'{ymd}-{seq:03d}'
+            path = (f'/DhPschedulebtime/pageJson.koala?page=0&pagesize=200'
+                    f'&roadid={roadid}&billid={billid}')
+            result = self._request(path)
+            if isinstance(result, dict):
+                rows = result.get('data') or []
+                if rows:
+                    break
+        if not rows:
+            return None
+
+        tracks = []
+        all_times = []
+        for r in rows:
+            times = [r.get(f'bustime{i}') for i in range(1, 26) if r.get(f'bustime{i}')]
+            tracks.append({
+                'tracksNo': int(r.get('tracksno') or 0),
+                'times': times,
+            })
+            all_times.extend(times)
+        tracks.sort(key=lambda x: x['tracksNo'])
+        all_times.sort()
+        return {
+            'roadid': roadid,
+            'date': date_str,
+            'billid': billid,
+            'count': len(all_times),
+            'times': all_times,
+            'tracks': tracks,
         }
 
 

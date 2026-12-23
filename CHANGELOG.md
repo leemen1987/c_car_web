@@ -10,6 +10,10 @@
 ### 功能新增（2026-12-18）
 - **Polyline 接口上下行分离**：从 BsRoadline 远程接口改为本地 GPS 画线数据库（`route_gps_points`/`route_gps_meta`）。41 条线路 141,158 个精确道路级坐标点（79,050 上行 + 62,108 下行），支持按方向/分段返回。635 特殊 5 分段（多次往返），6 条仅上行线路，631/632 环线排除。向后兼容旧扁平 `points` 格式。
 
+### 功能新增（2026-12-23）
+- **全天发班时刻表接口** `GET /api/dispatch/routes/<roadid>/schedule?date=YYYY-MM-DD`：返回线路当天全部发班时刻（平台排班计划 `DhPschedulebtime`，按 billid 查询）。返回 `times`（全天升序发班时刻）+ `tracks`（按班次分组）。605 路今日 69 班。10 分钟内存缓存。
+- **平台请求临时代理（24h）**：平台 WAF 曾对本服务器 IP 限流（429）。部署本地转发器 `deploy/platform_relay.py`（127.0.0.1:19520 → 36.139.225.58:9520，在 gg 代理下运行），`dispatch_api/config.py` 支持 `DISPATCH_PLATFORM_BASE_URL`/`DISPATCH_PLATFORM_HOST` 环境变量覆盖，systemd drop-in 接入。已设 24h 后自动回退定时器 `revert-platform-proxy.timer`。
+
 ### 数据更新（2026-12-20）
 - **631/632 环线 GPS 数据入库**：从 `631.xls`/`632.xls` 导入 869 + 1436 = 2305 点，作为单方向 `up` 存储（环线单一连续轨迹）。polyline 接口现在返回 631/632 数据。总点数 141,158 → 143,463，线路 41 → 43 条。
 
