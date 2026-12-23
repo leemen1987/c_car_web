@@ -342,23 +342,40 @@ class DispatchClient:
         if not rows:
             return None
 
+        # 平台规则: bustime 列号奇偶 = 方向（奇数列=上行，偶数列=下行）
         tracks = []
         all_times = []
+        up_times = []
+        down_times = []
         for r in rows:
-            times = [r.get(f'bustime{i}') for i in range(1, 26) if r.get(f'bustime{i}')]
+            cells = []
+            for i in range(1, 26):
+                t = r.get(f'bustime{i}')
+                if t:
+                    direction = 'up' if i % 2 == 1 else 'down'
+                    cells.append({'col': i, 'time': t, 'direction': direction})
+            times = [c['time'] for c in cells]
             tracks.append({
                 'tracksNo': int(r.get('tracksno') or 0),
                 'times': times,
             })
             all_times.extend(times)
+            up_times.extend(c['time'] for c in cells if c['direction'] == 'up')
+            down_times.extend(c['time'] for c in cells if c['direction'] == 'down')
         tracks.sort(key=lambda x: x['tracksNo'])
         all_times.sort()
+        up_times.sort()
+        down_times.sort()
         return {
             'roadid': roadid,
             'date': date_str,
             'billid': billid,
             'count': len(all_times),
             'times': all_times,
+            'upTimes': up_times,
+            'downTimes': down_times,
+            'upCount': len(up_times),
+            'downCount': len(down_times),
             'tracks': tracks,
         }
 
