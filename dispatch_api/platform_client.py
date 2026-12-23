@@ -280,8 +280,10 @@ class DispatchClient:
                     })
             return sorted(stations, key=lambda x: x['order'])
 
-        up = _parse_stations(data.get('siteup', ''))
-        down = _parse_stations(data.get('sitedown', ''))
+        # 注意: 平台 initRunDiagarmJson 的 siteup/sitedown 命名与 BsRoadsite 方向相反
+        # (已用 605/601/602 验证: siteup == stations?direction=down)
+        up = _parse_stations(data.get('sitedown', ''))
+        down = _parse_stations(data.get('siteup', ''))
         return {
             'roadid': roadid,
             'up': up,

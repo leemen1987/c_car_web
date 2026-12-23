@@ -197,7 +197,8 @@ Authorization: Bearer 你的token
 | 字段 | 说明 |
 |------|------|
 | `siteName` | **站名** |
-| `siteOrder` | 站点序号（1=起点） |
+| `rangeno` | **站点序号**（字符串，1=起点） |
+| `siteOrder` | ⚠️ 该字段返回 null，请用 `rangeno` |
 | `sitedirection` | 方向（"上行"/"下行"） |
 | `siteid` | 站点 ID |
 | `roadid` | 所属线路 ID |
@@ -283,6 +284,9 @@ Authorization: Bearer 你的token
 | `siteid` | 站点 ID |
 | `sitename` | 站名 |
 | `order` | 站点序号（1=起点） |
+
+> 方向与 `/stations?direction=` 一致：`up`=上行（如 605 义祠站→开平南站），`down`=下行。
+> （已修正：此前 up/down 与 `/stations` 相反，因平台 initRunDiagarmJson 的 `siteup`/`sitedown` 命名与 BsRoadsite 相反）
 
 **返回示例**：
 ```json
