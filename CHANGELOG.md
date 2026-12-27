@@ -10,6 +10,9 @@
 ### 功能新增（2026-12-18）
 - **Polyline 接口上下行分离**：从 BsRoadline 远程接口改为本地 GPS 画线数据库（`route_gps_points`/`route_gps_meta`）。41 条线路 141,158 个精确道路级坐标点（79,050 上行 + 62,108 下行），支持按方向/分段返回。635 特殊 5 分段（多次往返），6 条仅上行线路，631/632 环线排除。向后兼容旧扁平 `points` 格式。
 
+### 运维记录（2026-12-26）
+- **卸载 openclaw**：按用户要求完整卸载 openclaw（v2026.5.28）及伴随工具 clawhub。清理内容：用户级 systemd 服务 openclaw-gateway（已停止/禁用/删除）、npm 全局包（node v24.14.1）、配置数据目录 `/home/xxb/.openclaw/`（直接删除）、shell 配置（.bashrc/.zshrc）引用。端口 18789 已释放，无残留。
+
 ### 运维记录（2026-12-24）
 - **临时代理已自动回退**：12/24 13:49 `revert-platform-proxy.timer` 触发，删除 c-car-web-dev 的 proxy drop-in、停用 platform-relay 服务、重启后端。平台 WAF 已解封（直连 login.koala 200），dispatch API 全部正常走直连。
 
