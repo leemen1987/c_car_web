@@ -10,6 +10,10 @@
 ### 功能新增（2026-12-18）
 - **Polyline 接口上下行分离**：从 BsRoadline 远程接口改为本地 GPS 画线数据库（`route_gps_points`/`route_gps_meta`）。41 条线路 141,158 个精确道路级坐标点（79,050 上行 + 62,108 下行），支持按方向/分段返回。635 特殊 5 分段（多次往返），6 条仅上行线路，631/632 环线排除。向后兼容旧扁平 `points` 格式。
 
+### 安全事件处置（2026-12-27 木马复发）
+- **Lilith/Ghost 木马重新感染并清除**：`src/main.js`、`vite.config.js`、`node_modules/vite/dist/node/*`、`vite/bin/vite.js` 被注入木马（特征 `_vg_armed`/`_reinfect`/`lab-9fd5d8d368878ed9`，含 RCE 后门 + 45 秒自再生）。处置：杀进程→删持久化文件（/tmp/.v33.cjs、.node_init.cjs）→清洗 node_modules→清洗项目文件→重启 Vite。扫描确认无残留。
+- **网站打不开（nginx /@id/ 规则误伤）**：安全规则 `/@id/` 过于宽泛，误拦 Vite 虚拟模块 `__x00__plugin-vue:export-helper`（Vue 编译必需），前端 JS 加载失败。修复：规则收窄为 `/@id/__vite-browser-external`，正常模块恢复 200、攻击路径仍 403。
+
 ### 故障修复（2026-12-27）
 - **网站打不开（nginx /@id/ 规则误伤）**：昨天安全规则中 `/@id/` 过于宽泛，误拦了 Vite 虚拟模块 `__x00__plugin-vue:export-helper`（Vue SFC 编译必需），导致前端 JS 加载失败、页面打不开。修复：规则收窄为 `/@id/__vite-browser-external`（精确匹配攻击路径），恢复正常模块加载，攻击路径仍 403。
 
