@@ -83,7 +83,8 @@
       <div style="margin-bottom:12px;display:flex;gap:10px;align-items:center">
         <el-date-picker v-model="logRange" type="daterange" format="YYYY-MM-DD" value-format="YYYY-MM-DD"
           start-placeholder="开始日期" end-placeholder="结束日期" clearable class="monitor-date-range" />
-        <el-button size="small" @click="loadLogs">查询</el-button>
+        <el-input v-model="logEndpoint" placeholder="接口模糊搜索（如 bus-realtime）" clearable size="small" style="width:220px" @keyup.enter="doSearchLogs" />
+        <el-button size="small" @click="doSearchLogs">查询</el-button>
       </div>
       <el-table :data="logs" border stripe size="small" style="width:100%" max-height="300">
         <el-table-column prop="created_at" label="时间" width="160" />
@@ -307,13 +308,22 @@ const loadStats = async () => {
 
 // 调用记录
 const logRange = ref(null)
+const logEndpoint = ref('')
 const logPage = ref(1)
 const logTotal = ref(0)
 const logs = ref([])
 
+const doSearchLogs = () => {
+  logPage.value = 1
+  loadLogs()
+}
+
 const loadLogs = async () => {
   try {
     const params = { page: logPage.value, page_size: 50 }
+    if (logEndpoint.value.trim()) {
+      params.endpoint = logEndpoint.value.trim()
+    }
     if (logRange.value && logRange.value.length === 2) {
       params.start_date = logRange.value[0]
       params.end_date = logRange.value[1]
