@@ -10,6 +10,9 @@
 ### 功能新增（2026-12-18）
 - **Polyline 接口上下行分离**：从 BsRoadline 远程接口改为本地 GPS 画线数据库（`route_gps_points`/`route_gps_meta`）。41 条线路 141,158 个精确道路级坐标点（79,050 上行 + 62,108 下行），支持按方向/分段返回。635 特殊 5 分段（多次往返），6 条仅上行线路，631/632 环线排除。向后兼容旧扁平 `points` 格式。
 
+### 运维记录（2026-12-27 晚）
+- **消除终端登录提示 `Failed to connect to changelogs.ubuntu.com/meta-release-lts`**：Ubuntu MOTD 的 91-release-upgrade 脚本（root 登录才显示）检查新版本时遇网络间歇性超时（国外站点），失败消息被缓存到 `/var/lib/ubuntu-release-upgrader/release-upgrade-available`。已删除该缓存并 `chmod -x /etc/update-motd.d/91-release-upgrade` 关闭发布检查提示。纯提示、无业务影响。
+
 ### 架构调整（2026-12-27）
 - **前端改为 build 静态部署（停用 Vite dev server）**：`npm run build` 生成 dist，nginx 直接服务静态文件（`root .../frontend/dist` + `try_files` SPA fallback），保留 `/api/` 代理。停用 `c-car-web-frontend-dev` 服务（inactive + disabled）。`nginx` 用户加入 `xxb` 组解决目录权限。
 - **木马残留清理**：`node_modules/vite/bin/vite.js` 第2行残留木马（旧进程退出时 `_reinfect` 回写）已清除。全量扫描无残留。
