@@ -10,6 +10,12 @@
 ### 功能新增（2026-12-18）
 - **Polyline 接口上下行分离**：从 BsRoadline 远程接口改为本地 GPS 画线数据库（`route_gps_points`/`route_gps_meta`）。41 条线路 141,158 个精确道路级坐标点（79,050 上行 + 62,108 下行），支持按方向/分段返回。635 特殊 5 分段（多次往返），6 条仅上行线路，631/632 环线排除。向后兼容旧扁平 `points` 格式。
 
+### 架构调整（2026-12-27）
+- **前端改为 build 静态部署（停用 Vite dev server）**：`npm run build` 生成 dist，nginx 直接服务静态文件（`root .../frontend/dist` + `try_files` SPA fallback），保留 `/api/` 代理。停用 `c-car-web-frontend-dev` 服务（inactive + disabled）。`nginx` 用户加入 `xxb` 组解决目录权限。
+- **木马残留清理**：`node_modules/vite/bin/vite.js` 第2行残留木马（旧进程退出时 `_reinfect` 回写）已清除。全量扫描无残留。
+- **效果**：彻底消除 Vite dev server 攻击面（CVE-2026-140097 等）；前端加载改由 nginx 静态服务。
+- **后续**：前端改动后需 `cd frontend && npm run build` 重新构建。
+
 ### 故障修复（2026-12-27 第二轮）
 - **网站无法访问（根因2：fail2ban 误封用户 IP）**：nginx `/@id/` 规则误伤期间（已修），用户 IP 收到多次 403 被 fail2ban `nginx-attack`（maxretry=3, bantime=7天）误判为攻击者封禁：`113.93.154.8`、`116.27.216.36`。已解封两个 IP 并加入 jail ignoreip 白名单。与卸载 openclaw 无关。
 
