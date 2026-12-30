@@ -32,7 +32,7 @@ const router = createRouter({
 
 router.beforeEach((to, from, next) => {
   // 公开页面：登录页、确认页
-  const publicPages = ['/login', '/confirm', '/approval']
+  const publicPages = ['/login', '/confirm', '/approval', '/summary']
   const isPublicPage = publicPages.some(page => to.path.startsWith(page))
 
   if (!isPublicPage) {

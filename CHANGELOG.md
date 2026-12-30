@@ -1,5 +1,13 @@
 # 更新日志
 
+## 2026-12-30（客户确认「复制链接」跳转登录页修复）
+
+### 修复
+- **问题**：客户确认管理页「复制链接」生成 `/summary/<token>`，客户未登录打开会被路由守卫重定向到 `/login`。
+- **根因**：`frontend/src/router/index.js` 的公开路由白名单 `publicPages = ['/login', '/confirm', '/approval']` 缺少 `/summary`。
+- **修复**：`publicPages` 增加 `'/summary'`（`/api/summary/<token>` 后端本来就是公开接口，无需改后端）。
+- **验证**：`npm run build` 成功；构建产物含 `"/login","/confirm","/approval","/summary"`；无登录态访问 `/summary/<token>` 页面 200 HTML、`/api/summary/<token>` 200（371 条任务）、无效 token 404；`/`、`/tasks`、`/api/dispatch/health` 均 200；测试 token 已清理。
+
 ## 2026-12-30（任务导入：用车方按用车单位匹配）
 
 ### 功能修复
