@@ -1253,6 +1253,7 @@ def import_tasks():
     INTERNAL_COMPANIES = ['大众司', '国开司', '国顺司']
     created = []
     errors = []
+    new_clients = []
 
     for idx, row in enumerate(rows):
         try:
@@ -1344,10 +1345,45 @@ def import_tasks():
                     estimated_cost = round(rental_fee * 0.9, 2)
                     estimated_profit = round(rental_fee * 0.1, 2)
 
+            # 用车方解析：单位关联 clients（或按需新建），个人保持 personal
+            row_client_type = (row.get('client_type') or '').strip()
+            client = None
+            row_client_id = row.get('client_id')
+            if row_client_id:
+                try:
+                    client = Client.query.get(int(row_client_id))
+                except (TypeError, ValueError):
+                    client = None
+            if not client:
+                client = Client.query.filter_by(name=client_name).first()
+
+            is_company = row_client_type == 'company' or (not row_client_type and client is not None)
+            if is_company:
+                if not client:
+                    if row.get('create_client'):
+                        client = Client(name=client_name, address='')
+                        db.session.add(client)
+                        db.session.flush()
+                        new_clients.append({'id': client.id, 'name': client.name})
+                    else:
+                        errors.append({'row': idx + 1, 'msg': '用车单位不存在，请重新选择或新增'})
+                        continue
+                task_client_type = 'company'
+                task_client_id = client.id
+                task_client_name = ''
+                task_client_phone = ''
+            else:
+                task_client_type = 'personal'
+                task_client_id = None
+                task_client_name = client_name
+                task_client_phone = ''
+
             task = Task(
-                client_type='company' if any(k in client_name for k in ['公司', '局', '政府', '办事处', '中心', '学校', '医院', '厂', '集团', '协会']) else 'personal',
-                client_name=client_name,
-                client_phone='',
+                client_type=task_client_type,
+                client_name=task_client_name,
+                client_phone=task_client_phone,
+                client_id=task_client_id,
+                contact_id=None,
                 departure=row.get('departure') or '',
                 destination='' if self_drive else (row.get('destination') or ''),
                 vehicle_id=vehicle_id,
@@ -1392,7 +1428,7 @@ def import_tasks():
             errors.append({'row': idx + 1, 'msg': str(e)[:200]})
 
     db.session.commit()
-    return jsonify({'code': 200, 'data': {'created': len(created), 'errors': errors, 'tasks': created}})
+    return jsonify({'code': 200, 'data': {'created': len(created), 'errors': errors, 'tasks': created, 'new_clients': new_clients}})
 
 
 @app.route('/api/tasks/<int:task_id>', methods=['PUT'])
@@ -2592,7 +2628,7 @@ def push_schedule_confirm(task_id):
     custom_message = data.get('custom_message', '')
 
     # 获取联系人名称（优先使用联系人姓名，其次客户名称）
-    contact_name = task.client_name
+    contact_name = task.client_name or (task.client.name if task.client else '')
     contact_phone = task.client_phone
     if task.contact_id:
         contact = ClientContact.query.get(task.contact_id)
@@ -3453,6 +3489,7 @@ def approval_page_data(token):
             'task': {
                 'task_no': task.task_no or '',
                 'client_name': task.client_name or '',
+                'client_company': task.client.name if task.client else '',
                 'client_phone': task.client_phone or '',
                 'departure': task.departure or '',
                 'destination': task.destination or '',

@@ -202,7 +202,7 @@
         <div v-for="row in filteredTasks" :key="row.id" class="mobile-task-card">
           <div class="card-header">
             <span class="card-client">
-              <template v-if="row.client_type === 'company'">{{ row.client_company }} ({{ row.client_name }} {{ row.client_phone }})</template>
+              <template v-if="row.client_type === 'company'">{{ row.client_company }}<template v-if="row.client_name || row.client_phone"> ({{ row.client_name }} {{ row.client_phone }})</template></template>
               <template v-else>{{ row.client_name }}<span v-if="row.client_phone" style="font-size:12px;color:#909399;font-weight:normal;margin-left:6px">{{ row.client_phone }}</span></template>
             </span>
             <el-tag v-if="row.status === 'pending'" type="warning" size="small">待排班</el-tag>
@@ -314,7 +314,14 @@
             </template>
           </el-table-column>
           <el-table-column label="用车方" width="110">
-            <template #default="{ row }"><el-input v-model="row.client_name" size="small" /></template>
+            <template #default="{ row }"><el-input v-model="row.client_name" size="small" @change="onImportClientNameChange(row)" /></template>
+          </el-table-column>
+          <el-table-column label="用车方类型" width="120" align="center">
+            <template #default="{ row }">
+              <el-tag v-if="row.client_type === 'company' && row._match === 'matched'" type="success" size="small" style="max-width:110px;overflow:hidden;text-overflow:ellipsis" :title="row._matched_client_name">{{ row._matched_client_name || '单位' }}</el-tag>
+              <el-tag v-else-if="row.client_type === 'company'" type="warning" size="small">新增单位</el-tag>
+              <el-tag v-else type="info" size="small">个人</el-tag>
+            </template>
           </el-table-column>
           <el-table-column label="出发→目的" width="135">
             <template #default="{ row }">
@@ -370,6 +377,32 @@
       <template #footer>
         <el-button @click="importDialogVisible = false">取消</el-button>
         <el-button v-if="importPreviewRows.length" type="primary" @click="submitImport">确认导入 {{ importPreviewRows.length }} 条</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="importUnmatchedVisible" title="未匹配用车单位" :width="isMobile ? '100%' : '760px'" :fullscreen="isMobile">
+      <div style="margin-bottom:10px;color:#909399;font-size:13px">
+        以下用车方不在「用车单位管理」中，请选择处理方式（同一名称会统一应用）：
+      </div>
+      <el-table :data="importUnmatchedList" border size="small" max-height="380">
+        <el-table-column prop="name" label="用车方" min-width="150" />
+        <el-table-column prop="count" label="次数" width="60" align="center" />
+        <el-table-column label="处理方式" min-width="360">
+          <template #default="{ row }">
+            <el-radio-group v-model="row.action" size="small">
+              <el-radio value="personal">导入为个人</el-radio>
+              <el-radio value="new_client">新增用车单位</el-radio>
+              <el-radio value="existing">匹配已有单位</el-radio>
+            </el-radio-group>
+            <el-select v-if="row.action === 'existing'" v-model="row.existing_id" filterable placeholder="选择已有单位" size="small" style="width:100%;margin-top:4px">
+              <el-option v-for="c in (row.candidates.length ? row.candidates : clients)" :key="c.id" :label="c.name" :value="c.id" />
+            </el-select>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="cancelUnmatchedDialog">取消</el-button>
+        <el-button type="primary" @click="applyUnmatchedDecisions">确认并预览</el-button>
       </template>
     </el-dialog>
 
@@ -1624,6 +1657,90 @@ const importDialogVisible = ref(false)
 const importDateRange = ref(null)
 const importPreviewRows = ref([])
 const importErrors = ref(0)
+const importUnmatchedVisible = ref(false)
+const importUnmatchedList = ref([])
+const pendingImportRows = ref([])
+
+const normName = (s) => String(s || '').trim()
+const findClientByName = (name) => {
+  const n = normName(name)
+  if (!n) return null
+  return clients.value.find(c => normName(c.name) === n) || null
+}
+const getClientCandidates = (name) => {
+  const n = normName(name)
+  if (!n) return []
+  return clients.value.filter(c => {
+    const cn = normName(c.name)
+    return cn && (cn.includes(n) || n.includes(cn)) && Math.min(cn.length, n.length) >= 3
+  }).slice(0, 20)
+}
+const onImportClientNameChange = (row) => {
+  const client = findClientByName(row.client_name)
+  if (client) {
+    row.client_type = 'company'
+    row.client_id = client.id
+    row._match = 'matched'
+    row._matched_client_name = client.name
+    row.create_client = false
+  } else if (row.create_client) {
+    row.client_type = 'company'
+    row.client_id = null
+    row._match = 'new'
+    row._matched_client_name = ''
+  } else {
+    row.client_type = 'personal'
+    row.client_id = null
+    row._match = 'personal'
+    row._matched_client_name = ''
+  }
+}
+const cancelUnmatchedDialog = () => {
+  importUnmatchedVisible.value = false
+  importUnmatchedList.value = []
+  pendingImportRows.value = []
+}
+const applyUnmatchedDecisions = () => {
+  for (const item of importUnmatchedList.value) {
+    if (item.action === 'existing' && !item.existing_id) {
+      ElMessage.warning(`请为「${item.name}」选择已有单位`)
+      return
+    }
+  }
+  const decisionMap = new Map(importUnmatchedList.value.map(item => [item.name, item]))
+  const rows = pendingImportRows.value.map(r => {
+    if (r._match === 'matched') return r
+    const decision = decisionMap.get(r.client_name)
+    if (!decision) return r
+    const row = { ...r }
+    if (decision.action === 'new_client') {
+      row.client_type = 'company'
+      row.client_id = null
+      row._match = 'new'
+      row._matched_client_name = ''
+      row.create_client = true
+    } else if (decision.action === 'existing') {
+      const c = clients.value.find(c => c.id === decision.existing_id)
+      row.client_type = 'company'
+      row.client_id = decision.existing_id
+      row._match = 'matched'
+      row._matched_client_name = c ? c.name : ''
+      row.create_client = false
+    } else {
+      row.client_type = 'personal'
+      row.client_id = null
+      row._match = 'personal'
+      row._matched_client_name = ''
+      row.create_client = false
+    }
+    return row
+  })
+  importPreviewRows.value = rows
+  importUnmatchedVisible.value = false
+  importUnmatchedList.value = []
+  pendingImportRows.value = []
+  ElMessage.success(`解析成功，${rows.length} 条数据`)
+}
 
 const showImportDialog = () => {
   importPreviewRows.value = []
@@ -1753,9 +1870,40 @@ const onImportFileChange = (e) => {
       }
 
       if (!filtered.length) { ElMessage.warning('没有符合条件的数据'); return }
-      importPreviewRows.value = filtered
+      // 用车方匹配「用车单位管理」（精确匹配）；未匹配的统一弹窗让用户决定
+      const unmatchedMap = new Map()
+      for (const row of filtered) {
+        const client = findClientByName(row.client_name)
+        if (client) {
+          row.client_type = 'company'
+          row.client_id = client.id
+          row._match = 'matched'
+          row._matched_client_name = client.name
+          row.create_client = false
+        } else {
+          row.client_type = 'personal'
+          row.client_id = null
+          row._match = 'unmatched'
+          row._matched_client_name = ''
+          row.create_client = false
+          unmatchedMap.set(row.client_name, (unmatchedMap.get(row.client_name) || 0) + 1)
+        }
+      }
       importErrors.value = errCount
-      ElMessage.success(`解析成功，${filtered.length} 条数据`)
+      pendingImportRows.value = filtered
+      if (unmatchedMap.size) {
+        importUnmatchedList.value = [...unmatchedMap.entries()].map(([name, count]) => ({
+          name,
+          count,
+          action: 'personal',
+          existing_id: null,
+          candidates: getClientCandidates(name)
+        }))
+        importUnmatchedVisible.value = true
+      } else {
+        importPreviewRows.value = filtered
+        ElMessage.success(`解析成功，${filtered.length} 条数据`)
+      }
     } catch (err) {
       ElMessage.error('解析失败: ' + err.message)
     }
@@ -1766,17 +1914,27 @@ const onImportFileChange = (e) => {
 
 const submitImport = async () => {
   try {
-    const res = await api.post('/tasks/import', { rows: importPreviewRows.value })
-    const { created, errors } = res.data
+    const rows = importPreviewRows.value.map(r => ({
+      ...r,
+      client_type: r.client_type || 'personal',
+      client_id: r.client_id || null,
+      create_client: !!r.create_client
+    }))
+    const res = await api.post('/tasks/import', { rows })
+    const { created, errors, new_clients } = res.data
     let msg = `导入成功 ${created} 条`
+    if (new_clients && new_clients.length) msg += `，新增用车单位 ${new_clients.length} 个`
     if (errors.length) {
       msg += `，失败 ${errors.length} 条`
       console.warn('Import errors:', errors)
     }
     ElMessage.success(msg)
     importDialogVisible.value = false
+    importUnmatchedVisible.value = false
     importPreviewRows.value = []
+    pendingImportRows.value = []
     loadTasks()
+    loadClients()
   } catch (e) {}
 }
 

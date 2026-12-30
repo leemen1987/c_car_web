@@ -20,7 +20,7 @@
         <div class="card-title">任务信息</div>
         <el-descriptions :column="1" border>
           <el-descriptions-item label="任务编号">{{ data.task.task_no }}</el-descriptions-item>
-          <el-descriptions-item label="用车方">{{ data.task.client_name }}</el-descriptions-item>
+          <el-descriptions-item label="用车方">{{ data.task.client_company || data.task.client_name }}</el-descriptions-item>
           <el-descriptions-item label="联系电话">{{ data.task.client_phone || '-' }}</el-descriptions-item>
           <el-descriptions-item label="路线">{{ data.task.departure || '-' }} → {{ data.task.destination || '-' }}</el-descriptions-item>
           <el-descriptions-item label="出车时间">{{ data.task.departure_time }}</el-descriptions-item>
