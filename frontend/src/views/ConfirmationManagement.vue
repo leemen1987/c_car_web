@@ -398,8 +398,11 @@ onMounted(async () => {
     companyOptions.value = [...companies].sort()
   } catch (e) {}
   try {
-    const res = await api.get('/users')
-    wxUsers.value = (res.data || []).filter(u => u.wx_sender).map(u => ({ id: u.wx_sender, name: u.username }))
+    const currentUser = JSON.parse(localStorage.getItem('user') || '{}')
+    if (currentUser.role === 'admin') {
+      const res = await api.get('/users')
+      wxUsers.value = (res.data || []).filter(u => u.wx_sender).map(u => ({ id: u.wx_sender, name: u.username }))
+    }
   } catch (e) {}
   try {
     const user = JSON.parse(localStorage.getItem('user') || '{}')

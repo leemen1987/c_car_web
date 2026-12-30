@@ -1,5 +1,14 @@
 # 更新日志
 
+## 2026-12-30（fail2ban 误封用户 IP 修复 — 拨号换 IP 也会复发）
+
+### 安全修复
+- **误封背景**：正常用户 IP `119.133.210.231`（拨号上网）访问 `/confirmations` 页面时，`ConfirmationManagement.vue` 无条件调用 `GET /api/users`（`@admin_required`）→ 非管理员返回 403 ×3（09:02/09:12/09:19）→ 触发 fail2ban `nginx-attack`（任意 403/400 计为攻击，maxretry=3 / bantime=7天）→ 封至 2027-01-06。
+- **立即处置**：`fail2ban-client set nginx-attack unbanip 119.133.210.231` 解封；`/etc/fail2ban/jail.d/nginx-attack.local` 的 `ignoreip` 增加 `119.133.210.231`；重载 fail2ban。
+- **长期修复 A（fail2ban filter）**：`/etc/fail2ban/filter.d/nginx-attack.conf` 增加 `ignoreregex = ^<HOST> -.*"(GET|POST|HEAD|PUT|DELETE) /api/[^"]*" 403` —— 应用层权限不足 403（JSON）不再计为攻击；非 `/api/` 的 403/400 仍正常计数。解决拨号换 IP 后白名单失效再次被封的问题。
+- **长期修复 B（前端 403 源头）**：`frontend/src/views/ConfirmationManagement.vue` 的 `onMounted` 中 `/api/users` 请求改为仅 `currentUser.role === 'admin'` 时发送（非管理员此前必然 403 且 `wxUsers` 为空，行为等价）。已重新 `npm run build` 部署静态产物。
+- **验证**：解封后 fail2ban 名单与 iptables 均无该 IP；`fail2ban-regex` 测试 `/api/users 403` 被忽略、`/@id/__vite-browser-external 403` 仍匹配（Lines: 2, matched: 1）；网站 `/`、`/confirmations`、`/api/dispatch/health` 均 200；dist 木马复扫 0 命中。
+
 ## 2026-12-16（站点查线路API + 调度API监控 + 导入修复 + 站点过滤）
 
 ### 功能新增
