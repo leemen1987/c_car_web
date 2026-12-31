@@ -1,5 +1,13 @@
 # 更新日志
 
+## 2026-12-31（客户确认「复制链接」按选中任务生成）
+
+### 功能修复
+- **问题**：客户确认管理页勾选若干任务后点「复制链接」，打开链接却显示全部任务（勾选未生效）。
+- **根因**：`copySummaryLink` 只把筛选条件（status/client/company/日期）传给 `/api/confirmations/summary-link`，未传选中任务 id；后端 token 只保存筛选参数，`/api/summary/<token>` 按筛选重新查询全库，勾选完全被忽略（导出 Excel/图片/企微发送/复制任务都用了 `targetTasks`，唯独链接没用）。
+- **修复**：勾选任务时前端追加 `task_ids=<id1>,<id2>...`；`/api/confirmations/summary-link` 解析并保存 `task_ids` 列表（去重、上限 1000）；`/api/summary/<token>` 有 `task_ids` 时只返回指定任务（优先于其它筛选，与勾选完全一致），无 `task_ids` 的旧链接仍按原筛选逻辑工作。
+- **验证**：API 冒烟 — 无勾选 `status=scheduled` 链接返回 107 条且全为 scheduled；`task_ids=468,467` 链接仅返回这 2 条（id 精确匹配）；无效 token 404；测试 token 已清理。`npm run build` 成功、服务 active、`/`/`/tasks`/`/api/dispatch/health` 200。
+
 ## 2026-12-31（断电重启后固定服务器 IP 为 192.168.1.7）
 
 ### 运维记录

@@ -352,14 +352,19 @@ const copyTasks = async () => {
 
 const copySummaryLink = async () => {
   try {
-    // 编码筛选条件到 hash
+    // 编码筛选条件到 hash（勾选了任务时优先按选中任务生成）
     const hashParts = []
-    if (filter.value.status) hashParts.push('status=' + encodeURIComponent(filter.value.status))
-    if (filter.value.client) hashParts.push('client=' + encodeURIComponent(filter.value.client))
-    if (filter.value.company.length) hashParts.push('company=' + encodeURIComponent(filter.value.company.join(',')))
-    if (filter.value.dateRange && filter.value.dateRange.length === 2) {
-      hashParts.push('start_date=' + encodeURIComponent(filter.value.dateRange[0]))
-      hashParts.push('end_date=' + encodeURIComponent(filter.value.dateRange[1]))
+    const selected = selectedRows.value
+    if (selected.length) {
+      hashParts.push('task_ids=' + encodeURIComponent(targetTasks.value.map(t => t.id).join(',')))
+    } else {
+      if (filter.value.status) hashParts.push('status=' + encodeURIComponent(filter.value.status))
+      if (filter.value.client) hashParts.push('client=' + encodeURIComponent(filter.value.client))
+      if (filter.value.company.length) hashParts.push('company=' + encodeURIComponent(filter.value.company.join(',')))
+      if (filter.value.dateRange && filter.value.dateRange.length === 2) {
+        hashParts.push('start_date=' + encodeURIComponent(filter.value.dateRange[0]))
+        hashParts.push('end_date=' + encodeURIComponent(filter.value.dateRange[1]))
+      }
     }
     const queryParams = hashParts.join('&')
     const res = await api.get('/confirmations/summary-link' + (queryParams ? '?' + queryParams : ''))

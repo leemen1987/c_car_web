@@ -3180,12 +3180,21 @@ def get_summary_link():
     import uuid
     token = uuid.uuid4().hex[:32]
     # 保存筛选条件到 token
+    task_ids_raw = request.args.get('task_ids', '') or ''
+    task_ids = []
+    for part in task_ids_raw.split(','):
+        part = part.strip()
+        if part.isdigit():
+            task_ids.append(int(part))
+    if len(task_ids) > 1000:
+        task_ids = task_ids[:1000]
     filter_params = {
         'status': request.args.get('status', ''),
         'client': request.args.get('client', ''),
         'company': request.args.get('company', ''),
         'start_date': request.args.get('start_date', ''),
         'end_date': request.args.get('end_date', ''),
+        'task_ids': task_ids,
     }
     SystemConfig.set(f'summary_token_{token}', json.dumps(filter_params, ensure_ascii=False))
     base = app.config.get('CONFIRM_BASE_URL', '').rstrip('/')
@@ -3212,6 +3221,13 @@ def get_summary_by_token(token):
         selectinload(Task.client),
         selectinload(Task.contact),
     )
+    # 勾选任务生成的链接：只返回指定任务（优先于其它筛选条件）
+    task_ids = params.get('task_ids') or []
+    if isinstance(task_ids, list) and task_ids:
+        query = query.filter(Task.id.in_(task_ids))
+        tasks = query.order_by(Task.departure_time.desc(), Task.created_at.desc()).limit(1000).all()
+        return jsonify({'code': 200, 'data': [t.to_dict() for t in tasks]})
+
     status = params.get('status', '')
     if status and status != 'all':
         query = query.filter(Task.status == status)
