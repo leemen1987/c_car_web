@@ -1,5 +1,14 @@
 # 更新日志
 
+## 2026-12-31（断电重启后固定服务器 IP 为 192.168.1.7）
+
+### 运维记录
+- **背景**：断电重启后路由器 DHCP 将服务器 `ens160` 地址从 `192.168.1.3` 改为 `192.168.1.7`。探测发现 `192.168.1.3` 已被另一台设备占用（ARP 应答 MAC `00:50:56:9a:18:f0`，VMware 段），不能抢回。经用户确认：固定当前 `192.168.1.7`，路由器端口映射改到 `.7`。
+- **网络配置（netplan → NetworkManager）**：备份 `/etc/netplan` 到 `/etc/netplan.bak.20261231`；将 `/etc/netplan/90-NM-febc54dc-e29c-3939-a911-8a11855bd1c8.yaml` 改为静态：`dhcp4: false`、`addresses: [192.168.1.7/24]`、`routes: to default via 192.168.1.1`、DNS `202.96.128.68/202.96.134.133`；`50-cloud-init.yaml` 同步 `dhcp4: false`。`netplan generate && netplan apply` 生效，`nmcli` 现为 `ipv4.method=manual`、`192.168.1.7/24`、默认路由 `via 192.168.1.1`。
+- **配置同步**：`/etc/nginx/sites-available/c_car_web`、`deploy/nginx/c_car_web.conf`、`deploy/install.sh` 中 `192.168.1.3` → `192.168.1.7`；`nginx -t` 通过并 reload。
+- **验证**：`ip -br addr` = `192.168.1.7/24`；网关 ping 通；`www.dzcz.top` 解析 `113.107.137.16`；`http://127.0.0.1:8008/`、`http://192.168.1.7:8008/`、`/tasks`、`/api/dispatch/health` 均 200；服务 active。
+- **待用户在路由器操作**：登录 `http://192.168.1.1` → 端口转发/虚拟服务器：外网 8008（TCP）→ `192.168.1.7:8008`（原指向 `192.168.1.3:8008`）；如有 DMZ/其他转发同步改 `.7`。
+
 ## 2026-12-30（客户确认「复制链接」跳转登录页修复）
 
 ### 修复
